@@ -12,9 +12,12 @@ import { getHeadSHA, parseCommit } from '../src/utils/repository.js';
 
 const gitbroCli = fileURLToPath(new URL('../bin/gitbro.js', import.meta.url));
 
-function runCli(cwd, args) {
+function runCli(cwd, args, env = {}) {
   return new Promise((resolve, reject) => {
-    const proc = spawn(process.execPath, [gitbroCli, ...args], { cwd });
+    const proc = spawn(process.execPath, [gitbroCli, ...args], {
+      cwd,
+      env: { ...process.env, ...env },
+    });
     let stdout = '';
     let stderr = '';
     proc.stdout.on('data', (chunk) => { stdout += chunk.toString(); });
@@ -24,11 +27,11 @@ function runCli(cwd, args) {
   });
 }
 
-async function startServerRepo() {
+async function startServerRepo(options = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gitbro-srv-'));
   init(dir);
   const gitRoot = path.join(dir, '.gitbro');
-  const server = createWebuiServer(gitRoot);
+  const server = createWebuiServer(gitRoot, options);
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address();
   return {
@@ -245,6 +248,98 @@ describe('HTTP remote transport: push, pull, clone & security', () => {
         }),
       });
       assert.equal(badRefRes.status, 400);
+    } finally {
+      await remote.cleanup();
+    }
+  });
+
+  it('enforces optional Bearer token authentication across HTTP API and CLI sync', async () => {
+    const token = 'super-secret-123';
+    const remote = await startServerRepo({ token });
+    try {
+      const health = await fetch(`${remote.url}/`);
+      assert.equal(health.status, 200);
+
+      assert.equal((await fetch(`${remote.url}/info/refs`)).status, 401);
+      assert.equal((await fetch(`${remote.url}/api/info`, {
+        headers: { Authorization: 'Bearer wrong-token' },
+      })).status, 401);
+      assert.equal((await fetch(`${remote.url}/receive`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refs: {}, objects: {} }),
+      })).status, 401);
+
+      const authClient = path.join(rootTemp, 'authClient');
+      fs.mkdirSync(authClient);
+      assert.equal((await runCli(authClient, ['init'])).status, 0);
+      fs.writeFileSync(path.join(authClient, 'secret.txt'), 'classified\n');
+      assert.equal((await runCli(authClient, ['add', '.'])).status, 0);
+      assert.equal((await runCli(authClient, ['commit', '-m', 'Auth commit'])).status, 0);
+      assert.equal((await runCli(authClient, ['remote', 'add', 'origin', remote.url])).status, 0);
+
+      const unauthPush = await runCli(authClient, ['push', 'origin', 'main']);
+      assert.notEqual(unauthPush.status, 0);
+
+      const okPush = await runCli(authClient, ['push', 'origin', 'main', '--token', token]);
+      assert.equal(okPush.status, 0);
+
+      const failClone = await runCli(rootTemp, ['clone', remote.url, 'authCloneFail']);
+      assert.notEqual(failClone.status, 0);
+
+      const okClone = await runCli(rootTemp, ['clone', remote.url, 'authCloneOk'], { GITBRO_TOKEN: token });
+      assert.equal(okClone.status, 0);
+      assert.equal(fs.readFileSync(path.join(rootTemp, 'authCloneOk', 'secret.txt'), 'utf8'), 'classified\n');
+
+      fs.writeFileSync(path.join(authClient, 'secret.txt'), 'updated\n');
+      assert.equal((await runCli(authClient, ['add', '.'])).status, 0);
+      assert.equal((await runCli(authClient, ['commit', '-m', 'Update secret'])).status, 0);
+      assert.equal((await runCli(authClient, ['push', 'origin', 'main'], { GITBRO_TOKEN: token })).status, 0);
+
+      const failPull = await runCli(path.join(rootTemp, 'authCloneOk'), ['pull', 'origin', 'main']);
+      assert.notEqual(failPull.status, 0);
+
+      const okPull = await runCli(path.join(rootTemp, 'authCloneOk'), ['pull', 'origin', 'main', '--token', token]);
+      assert.equal(okPull.status, 0);
+      assert.equal(fs.readFileSync(path.join(rootTemp, 'authCloneOk', 'secret.txt'), 'utf8'), 'updated\n');
+    } finally {
+      await remote.cleanup();
+    }
+  });
+
+  it('serves Myers-powered /api/commitdiff and /api/blame endpoints', async () => {
+    const remote = await startServerRepo();
+    try {
+      const dev = path.join(rootTemp, 'blameDev');
+      fs.mkdirSync(dev);
+      assert.equal((await runCli(dev, ['init'])).status, 0);
+      fs.writeFileSync(path.join(dev, 'notes.txt'), 'a\nb\nc');
+      assert.equal((await runCli(dev, ['add', 'notes.txt'])).status, 0);
+      assert.equal((await runCli(dev, ['commit', '-m', 'First', '--author', 'Alice'])).status, 0);
+      const c1 = getHeadSHA(path.join(dev, '.gitbro'));
+
+      fs.writeFileSync(path.join(dev, 'notes.txt'), 'a\nB2\nc\nd');
+      assert.equal((await runCli(dev, ['add', 'notes.txt'])).status, 0);
+      assert.equal((await runCli(dev, ['commit', '-m', 'Second', '--author', 'Bob'])).status, 0);
+      const c2 = getHeadSHA(path.join(dev, '.gitbro'));
+
+      assert.equal((await runCli(dev, ['remote', 'add', 'origin', remote.url])).status, 0);
+      assert.equal((await runCli(dev, ['push', 'origin', 'main'])).status, 0);
+
+      const diffRes = await fetch(`${remote.url}/api/commitdiff/${c2}`).then((r) => r.json());
+      assert.equal(diffRes.files.length, 1);
+      assert.equal(diffRes.files[0].path, 'notes.txt');
+      const allHunkLines = diffRes.files[0].hunks.flatMap((h) => h.lines);
+      assert.ok(allHunkLines.some((x) => x.t === 'del' && x.l === 'b'));
+      assert.ok(allHunkLines.some((x) => x.t === 'add' && x.l === 'B2'));
+      assert.ok(allHunkLines.some((x) => x.t === 'add' && x.l === 'd'));
+
+      const blameRes = await fetch(`${remote.url}/api/blame/notes.txt`).then((r) => r.json());
+      assert.equal(blameRes.lines.length, 4);
+      assert.equal(blameRes.lines[0].sha, c1);
+      assert.equal(blameRes.lines[1].sha, c2);
+      assert.equal(blameRes.lines[2].sha, c1);
+      assert.equal(blameRes.lines[3].sha, c2);
     } finally {
       await remote.cleanup();
     }

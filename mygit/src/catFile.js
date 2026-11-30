@@ -12,7 +12,10 @@ export function catFile(sha, options) {
         const entries = [];
         while (offset < content.length) {
           const nullIdx = content.indexOf(0, offset);
-          const [mode, name] = content.slice(offset, nullIdx).toString().split(' ');
+          const entryHeader = content.slice(offset, nullIdx).toString('utf8');
+          const spaceIdx = entryHeader.indexOf(' ');
+          const mode = spaceIdx === -1 ? entryHeader : entryHeader.slice(0, spaceIdx);
+          const name = spaceIdx === -1 ? '' : entryHeader.slice(spaceIdx + 1);
           const entrySha = content.slice(nullIdx + 1, nullIdx + 21).toString('hex');
           offset = nullIdx + 21;
           const typeStr = mode === '40000' ? 'tree' : 'blob';

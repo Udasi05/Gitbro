@@ -3,9 +3,20 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { init } from '../src/init.js';
 import { writeObject, readObject, hasObject } from '../src/utils/objects.js';
-import { buildTree, formatTimezoneOffset, readTreeFlat, parseCommit } from '../src/utils/repository.js';
+import { buildTree, formatTimezoneOffset, getHeadSHA, getHeadTree, readTreeFlat, parseCommit } from '../src/utils/repository.js';
+
+const gitbroCli = fileURLToPath(new URL('../bin/gitbro.js', import.meta.url));
+
+function runCli(cwd, args) {
+  return spawnSync(process.execPath, [gitbroCli, ...args], {
+    cwd,
+    encoding: 'utf8',
+  });
+}
 
 function withTempRepo(fn) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gitbro-obj-'));
@@ -90,5 +101,52 @@ describe('Git-compatible object store & trees', () => {
   it('formats local timezone offset as [+-]HHMM', () => {
     assert.match(formatTimezoneOffset(), /^[+-]\d{4}$/);
     assert.match(formatTimezoneOffset(new Date('2026-01-01T00:00:00Z')), /^[+-]\d{4}$/);
+  });
+
+  it('preserves filenames containing spaces in trees, cat-file, status, and directory add deletions', () => {
+    withTempRepo((dir, gitRoot) => {
+      const file1 = 'Recovered/File Recovery by Type.log';
+      const file2 = 'Recovered/Run2/File Recovery by Type.log';
+      const file3 = 'Recovered/delete me.txt';
+
+      fs.mkdirSync(path.join(dir, 'Recovered', 'Run2'), { recursive: true });
+      fs.writeFileSync(path.join(dir, file1), 'log 1\n');
+      fs.writeFileSync(path.join(dir, file2), 'log 2\n');
+      fs.writeFileSync(path.join(dir, file3), 'bye\n');
+
+      assert.equal(runCli(dir, ['add', '.']).status, 0);
+      assert.equal(runCli(dir, ['commit', '-m', 'Add spaced files']).status, 0);
+
+      const statusClean = runCli(dir, ['status']);
+      assert.equal(statusClean.status, 0);
+      assert.match(statusClean.stdout, /working tree clean/);
+
+      const headTree = getHeadTree(gitRoot);
+      assert.ok(Object.hasOwn(headTree, file1));
+      assert.ok(Object.hasOwn(headTree, file2));
+      assert.ok(Object.hasOwn(headTree, file3));
+
+      const commitParsed = parseCommit(readObject(getHeadSHA(gitRoot), gitRoot).content);
+      const rootTreeEntries = readTreeFlat(commitParsed.headers.tree, gitRoot);
+      assert.ok(Object.hasOwn(rootTreeEntries, file1));
+
+      // Verify cat-file -p on the Recovered subtree prints full spaced filename
+      const rootTreeObj = readObject(commitParsed.headers.tree, gitRoot);
+      const nullIdx = rootTreeObj.content.indexOf(0);
+      const recoveredTreeSha = rootTreeObj.content.slice(nullIdx + 1, nullIdx + 21).toString('hex');
+      const catTree = runCli(dir, ['cat-file', '-p', recoveredTreeSha]);
+      assert.equal(catTree.status, 0);
+      assert.match(catTree.stdout, /File Recovery by Type\.log/);
+
+      // Deleting a tracked file on disk and running `gitbro add .` stages & commits its removal cleanly
+      fs.unlinkSync(path.join(dir, file3));
+      assert.equal(runCli(dir, ['add', '.']).status, 0);
+      assert.equal(runCli(dir, ['commit', '-m', 'Remove deleted file']).status, 0);
+
+      const afterDeleteStatus = runCli(dir, ['status']);
+      assert.equal(afterDeleteStatus.status, 0);
+      assert.match(afterDeleteStatus.stdout, /working tree clean/);
+      assert.equal(Object.hasOwn(getHeadTree(gitRoot), file3), false);
+    });
   });
 });

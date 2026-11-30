@@ -59,7 +59,11 @@ export function readTreeFlat(treeSHA, gitRoot, prefix = '') {
   while (offset < content.length) {
     const nullIndex = content.indexOf(0, offset);
     if (nullIndex === -1 || nullIndex + 21 > content.length) throw new Error('Corrupt tree object');
-    const [mode, name] = content.slice(offset, nullIndex).toString().split(' ');
+    const entryHeader = content.slice(offset, nullIndex).toString('utf8');
+    const spaceIndex = entryHeader.indexOf(' ');
+    if (spaceIndex === -1) throw new Error('Corrupt tree object');
+    const mode = entryHeader.slice(0, spaceIndex);
+    const name = entryHeader.slice(spaceIndex + 1);
     const sha = content.slice(nullIndex + 1, nullIndex + 21).toString('hex');
     offset = nullIndex + 21;
     const filePath = prefix ? `${prefix}/${name}` : name;

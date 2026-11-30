@@ -22,17 +22,18 @@ export function writeIndex(gitRoot, index) {
 
 export function add(files) {
   const gitRoot = getGitRoot();
+  const repoRoot = path.dirname(gitRoot);
   const index = readIndex(gitRoot);
   const committed = getHeadTree(gitRoot);
   const cwd = process.cwd();
-  
+
   const ignoreRules = loadIgnore(gitRoot);
 
   const processPath = (absPath) => {
     if (!fs.existsSync(absPath)) return;
-    
-    const relPath = path.relative(cwd, absPath).split(path.sep).join('/');
-    
+
+    const relPath = path.relative(repoRoot, absPath).split(path.sep).join('/');
+
     // Check if the current path is ignored
     if (isIgnored(relPath, ignoreRules)) return;
 
@@ -50,7 +51,7 @@ export function add(files) {
 
   for (const file of files) {
     const absPath = path.resolve(cwd, file);
-    const relPath = path.relative(cwd, absPath).split(path.sep).join('/');
+    const relPath = path.relative(repoRoot, absPath).split(path.sep).join('/');
 
     if (!fs.existsSync(absPath)) {
       // A missing committed file is represented explicitly by `null`, so a
@@ -69,6 +70,24 @@ export function add(files) {
       }
     } else {
       processPath(absPath);
+      if (fs.statSync(absPath).isDirectory()) {
+        const trackedAndStaged = new Set([...Object.keys(committed), ...Object.keys(index)]);
+        for (const entry of trackedAndStaged) {
+          const underDir = relPath === '' || entry === relPath || entry.startsWith(`${relPath}/`);
+          if (!underDir) continue;
+          if (!fs.existsSync(path.join(repoRoot, entry))) {
+            if (Object.hasOwn(committed, entry)) {
+              if (index[entry] !== null) {
+                index[entry] = null;
+                console.log(`remove '${entry}'`);
+              }
+            } else if (Object.hasOwn(index, entry)) {
+              delete index[entry];
+              console.log(`remove '${entry}'`);
+            }
+          }
+        }
+      }
     }
   }
 

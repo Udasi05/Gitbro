@@ -2,6 +2,8 @@
   "name": "gitbro-desktop",
   "private": true,
   "version": "1.0.0",
+  "description": "Desktop GUI for the GitBro version control engine",
+  "author": "Anish",
   "main": "electron/main.js",
   "scripts": {
     "dev": "vite",
@@ -51,6 +53,7 @@
       }
     ],
     "win": {
+      "signAndEditExecutable": false,
       "target": [
         "nsis"
       ]

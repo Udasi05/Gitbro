@@ -1,304 +1,159 @@
-# GitBro - Git Implementation from Scratch
+# GitBro — Custom Git-Compatible VCS Engine
 
+GitBro is a distributed version control system engineered from scratch in **Node.js** with **zero Git dependencies** (only `commander` for CLI parsing). It implements Git's core internals—content-addressable SHA-1/zlib object storage, recursive binary trees, multi-parent commits, the Myers diff algorithm, hunk-level `diff3` three-way merging with Lowest Common Ancestor (LCA) traversal, an authenticated HTTP remote sync server, and an **Electron + React** desktop GUI.
 
-## 🎯 What is GitBro?
+---
 
-GitBro is a complete Git implementation written entirely in JavaScript (no git dependency). It demonstrates how version control works under the hood by implementing:
+## System Architecture
 
-- **SHA-1 hashing** for content-addressable storage
-- **Tree/Blob/Commit object model** (Git's core data structure)
-- **Push/Pull synchronization** over HTTP
-- **Branch management** and **merge algorithms** with conflict detection
-- **Web API server** for remote operations
-- **Desktop UI** (Electron + React) for visualization
+```mermaid
+flowchart TB
+  CLI["CLI Tool (mygit/bin/gitbro.js)<br/>18 Commands via Commander.js"] --> Engine
+  Desktop["Desktop GUI (Electron + React)<br/>SVG Commit Graph, Diff, Blame, Conflict Resolver"] -->|HTTP 127.0.0.1:0| Server
+  Engine["Core VCS Engine (mygit/src/)<br/>SHA-1/zlib Objects • Binary Trees • Myers Diff • diff3 + BFS LCA"] --> Store[(".gitbro/ Store<br/>objects/, refs/heads/, refs/remotes/, HEAD, index")]
+  Server["HTTP Transport & API Server (webui.js)<br/>Gzip Sync • Bearer Auth • SHA-1 Verification • Non-FF 409"] --> Store
+  CLI <-->|GET /info/refs • POST /receive| Server
+```
 
-## ✨ Features
+---
 
-✅ **Complete Git Workflow**
-- `init`, `add`, `commit`, `branch`, `checkout`, `merge`
-- `push`, `pull`, `clone` across networks
-- `log`, `diff`, `status` for visibility
+## Core Internals & Algorithms
 
-✅ **Distributed Collaboration**
-- Push/pull from any IP address (same WiFi, different subnets, cloud servers)
-- Bare repositories for central servers
-- Merge conflict detection and resolution
+| Component | Implementation | Key Engineering Details |
+| :--- | :--- | :--- |
+| **Object Store** | [objects.js](mygit/src/utils/objects.js) | Exact Git header `<type> <size>\0<content>`, SHA-1 hashing, `zlib` DEFLATE compression, 2-char directory sharding (`objects/ab/cdef...`). |
+| **Trees & Commits** | [repository.js](mygit/src/utils/repository.js) | Recursive binary trees (`<mode> <name>\0<20-byte SHA>`), multi-parent merge commits, symbolic `HEAD`, JSON delta staging index with `null` deletion tombstones. |
+| **Diff Engine** | [diff.js](mygit/src/diff.js) | $O((N+M)D)$ **Myers diff** algorithm computing shortest edit scripts and unified context hunks (`gitbro diff`, `diff --cached`, and UI commit diff/blame). |
+| **3-Way Merge** | [merge.js](mygit/src/merge.js) | BFS **Lowest Common Ancestor (LCA)** over the commit DAG, fast-forward working-tree sync, line-level **`diff3`** auto-merge of non-overlapping edits, delete/modify conflict detection, and `MERGE_HEAD` resolution commits. |
+| **HTTP Sync** | [webui.js](mygit/src/webui.js), [push.js](mygit/src/push.js), [pull.js](mygit/src/pull.js) | Gzip-compressed JSON transfer, incremental DAG object collection (`stopSHA`), SHA-1 integrity checks, path-traversal protection, **non-fast-forward `409` rejection** (`--force` override), and constant-time Bearer token auth (`crypto.timingSafeEqual`). |
+| **Desktop GUI** | [main.js](gitbro-desktop/electron/main.js), [App.jsx](gitbro-desktop/src/App.jsx) | Sandboxed Electron (`contextIsolation: true`, `ELECTRON_RUN_AS_NODE=1` sidecar on ephemeral port `0`), SVG Bézier commit graph, side-by-side diffs, line blame, and interactive visual conflict resolver. |
 
-✅ **Network Flexibility**
-- Local network (LAN)
-- Different subnets/VPN
-- Internet/cloud servers
-- No authentication overhead (perfect for local teams)
+---
 
-✅ **User Interfaces**
-- **CLI Tool** (Node.js) - Full command-line control
-- **Web API Server** - HTTP endpoints for remote sync
-- **Desktop GUI** (Electron + React) - Visual repository browser
+## Quick Start
 
-## 🚀 Quick Start
-
-### Installation
+### 1. Install CLI Tool (`mygit`)
 
 ```bash
-# Clone or download the project
-cd gitbro
-
-# Install CLI tool
 cd mygit
 npm install
 npm link
 
-# Verify installation
 gitbro --version
+gitbro --help
 ```
 
-### Use It Locally
+### 2. Local Workflow
 
 ```bash
-# Create a repo
 gitbro init my-project
 cd my-project
 
-# Make changes
-echo "Hello" > README.md
+echo "Hello GitBro" > README.md
 gitbro add README.md
 gitbro commit -m "Initial commit"
 
-# View history
+gitbro branch feature-auth
+gitbro checkout feature-auth
+# ... make edits ...
+gitbro add .
+gitbro commit -m "Add auth"
+
+gitbro checkout main
+gitbro merge feature-auth
 gitbro log
 ```
 
-### Team Setup (Shared Server)
+### 3. Remote Server & Team Collaboration
 
-**On Server Computer:**
+**Start a repository server (with optional Bearer token authentication):**
 ```bash
-mkdir team-repo.git
-cd team-repo.git
+mkdir team-repo.gitbro && cd team-repo.gitbro
 gitbro init
-gitbro webui -p 3000
+gitbro webui -p 3000 --token my-team-secret
+# Or via environment variable:
+# GITBRO_TOKEN=my-team-secret gitbro webui -p 3000
 ```
 
-**On Team Member's Computer:**
+**Push, Clone, and Pull across any LAN, VPN, or Cloud host:**
 ```bash
-gitbro init my-project
-cd my-project
-echo "# Project" > README.md
-gitbro add README.md
-gitbro commit -m "Start"
+# Configure token once globally (or pass --token / GITBRO_TOKEN)
+gitbro config auth.token my-team-secret
 
-# Add server as remote
+# Push local commits
 gitbro remote add origin http://192.168.1.50:3000
-
-# Push to server
 gitbro push origin main
-```
 
-**Other Team Members:**
-```bash
-# Clone entire project
+# Clone on another machine
 gitbro clone http://192.168.1.50:3000 my-project
 cd my-project
 
-# Make changes
-gitbro branch feature-xyz
-gitbro checkout feature-xyz
-# ... edit files ...
-gitbro add .
-gitbro commit -m "Add feature"
-gitbro push origin feature-xyz
+# Pull & merge updates (fast-forward or 3-way merge)
+gitbro pull origin main
 ```
 
-## 📁 Project Structure
+### 4. Desktop GUI (`gitbro-desktop`)
 
-```
-gitbro/
-├── mygit/                      # CLI Tool & Backend
-│   ├── bin/gitbro.js           # Command-line entry point
-│   ├── src/
-│   │   ├── init.js             # Repository initialization
-│   │   ├── add.js              # Stage files
-│   │   ├── commit.js           # Create commits (SHA-1 hashing)
-│   │   ├── branch.js           # Branch operations
-│   │   ├── checkout.js         # Switch branches
-│   │   ├── merge.js            # Merge with conflict detection
-│   │   ├── push.js             # Push to remote server
-│   │   ├── pull.js             # Pull from remote server
-│   │   ├── clone.js            # Clone repositories
-│   │   ├── log.js              # View commit history
-│   │   ├── diff.js             # Show changes
-│   │   ├── status.js           # Repository status
-│   │   ├── webui.js            # HTTP API server
-│   │   ├── remote.js           # Remote management
-│   │   └── utils/
-│   │       ├── objects.js      # Zlib compression, object storage
-│   │       └── ignore.js       # .gitbroignore support
-│   └── package.json
-│
-├── gitbro-desktop/             # Desktop Application
-│   ├── electron/
-│   │   ├── main.js             # Electron main process
-│   │   └── preload.js          # Preload script
-│   ├── src/
-│   │   ├── App.jsx             # React UI components
-│   │   ├── index.css           # Tailwind styles
-│   │   └── main.jsx            # React entry point
-│   ├── vite.config.js          # Vite configuration
-│   ├── tailwind.config.js      # Tailwind configuration
-│   └── package.json
-│
-├── GITBRO_SETUP_GUIDE.md       # Comprehensive setup guide
-└── README.md                   # This file
-```
-
-## 🛠 Tech Stack
-
-- **Backend:** Node.js 18+, custom HTTP server
-- **Frontend:** React 18, Vite, Tailwind CSS
-- **Desktop:** Electron
-- **Git Core:** SHA-1 hashing, zlib compression, tree/blob/commit objects
-- **CLI:** Commander.js
-
-## 📖 Documentation
-
-See [GITBRO_SETUP_GUIDE.md](./GITBRO_SETUP_GUIDE.md) for:
-- Detailed installation steps
-- Local usage guide
-- Remote server setup
-- Network architecture & scalability
-- Team collaboration workflow
-- Production deployment options
-- Complete command reference
-- Troubleshooting
-
-## 🎓 Supported Commands
-
-### Repository Management
 ```bash
-gitbro init [directory]          # Initialize repo
-gitbro clone <url> [directory]   # Clone remote repo
-gitbro status                    # Show status
-gitbro log                       # View history
+cd gitbro-desktop
+npm install
+npm start                # Run Vite + Electron in development
+npm run electron:build   # Package Windows NSIS installer via electron-builder
 ```
-
-### Staging & Committing
-```bash
-gitbro add <files...>            # Stage files
-gitbro commit -m "message"       # Commit staged changes
-gitbro commit-amend -m "new message"    # Amend last commit (alias: `gitbro amend -m "new message"`)
-gitbro diff                      # Show unstaged changes
-gitbro diff --cached             # Show staged changes
-```
-
-### Branches
-```bash
-gitbro branch                    # List branches
-gitbro branch <name>             # Create branch
-gitbro branch -d <name>          # Delete branch
-gitbro checkout <branch>         # Switch branch
-gitbro merge <branch>            # Merge branch
-```
-
-### Remote Operations
-```bash
-gitbro remote add <name> <url>   # Add remote
-gitbro remote                    # List remotes
-gitbro remote remove <name>      # Remove remote
-gitbro push [remote] [branch]    # Push to remote
-gitbro pull [remote] [branch]    # Pull from remote
-```
-
-### Other
-```bash
-gitbro hash-object <file> [-w]   # Hash a file
-gitbro cat-file <hash>           # Show object content
-gitbro rm <file>                 # Remove file
-gitbro config [key] [value]      # Set config
-gitbro webui [-p <port>]         # Start web server
-```
-
-## 🌐 Network Architecture
-
-GitBro works across **any network** as long as team members can reach the server:
-
-| Setup | Example | Use Case |
-|-------|---------|----------|
-| **Same WiFi** | `http://192.168.1.50:3000` | Office team |
-| **Different Subnets** | Corporate network with multiple floors | VPN-connected teams |
-| **Internet/Cloud** | `http://your-domain.com:3000` | Global team |
-| **Hybrid** | Mix of local + remote members | Growing teams |
-
-**Example:**
-```
-Developer A: Home WiFi (192.168.1.50)
-Developer B: Office (10.0.0.25)
-Developer C: Cloud VM (203.0.113.45)
-
-All use: gitbro clone http://203.0.113.45:3000 project
-✅ Works perfectly!
-```
-
-## 🔐 Current Capabilities & Limitations
-
-### ✅ What Works
-- Complete local Git workflow
-- Push/pull across networks (HTTP)
-- Branch creation, merging, conflict detection
-- Multiple team members on same server
-- Desktop and CLI interfaces
-
-### ⚠️ Current Limitations (Future Enhancements)
-- **No Authentication** - Any IP reaching server can push/pull (use firewalls)
-- **No HTTPS** - Data sent in plain HTTP (fine for LANs)
-- **No Authorization** - No per-user permission control
-- **No SSH** - Only HTTP protocol
-
-### 🚀 Recommended for
-- Small teams (5-20 developers)
-- Local networks or corporate VPNs
-- Learning Git internals
-- Portfolio/resume projects
-
-
-## 🎯 Getting Started
-
-1. **Clone or download** this repository
-2. **Install CLI:**
-   ```bash
-   cd mygit
-   npm install
-   npm link
-   ```
-3. **Test it:**
-   ```bash
-   gitbro --version
-   gitbro --help
-   ```
-4. **Start a project:**
-   ```bash
-   gitbro init my-project
-   cd my-project
-   ```
-5. **For team setup:** Follow [GITBRO_SETUP_GUIDE.md](./GITBRO_SETUP_GUIDE.md)
-
-## 📝 License
-
-MIT - Use freely for learning and projects
-
-## 👨‍💻 Author
-
-Built as a hackathon project to demonstrate:
-- How Git works under the hood
-- Full-stack JavaScript development
-- Network protocols and distributed systems
-- Complete software architecture design
 
 ---
 
-**Questions?** Check [GITBRO_SETUP_GUIDE.md](./GITBRO_SETUP_GUIDE.md) for comprehensive documentation and troubleshooting.
+## Testing
 
-**Try it now:**
+GitBro includes a zero-dependency automated test suite built with Node's built-in `node:test` runner:
+
 ```bash
-npm install && cd mygit && npm link && gitbro --help
+cd mygit
+npm test
 ```
 
-Perfect for learning, portfolios, and team collaboration! 🚀
+The suite verifies:
+- **Object store & trees** ([objects.test.js](mygit/test/objects.test.js)): exact Git SHA-1 compatibility (`hello\n`, empty blob), zlib round-trips, recursive binary trees, multi-parent commits.
+- **Myers diff** ([diff.test.js](mygit/test/diff.test.js)): empty, identical, pure insert/delete, multi-hunk minimal edit scripts, and `diff --cached` with staged deletions.
+- **Branching & `diff3` merge** ([merge.test.js](mygit/test/merge.test.js)): `checkout` cleanup, `findLCA`, fast-forward file deletions, non-overlapping same-file auto-merge, clean deletions, modify/delete conflicts, and `MERGE_HEAD` 2-parent merge commits.
+- **HTTP remote sync & security** ([remote.test.js](mygit/test/remote.test.js)): `push` → `clone`, incremental push, non-fast-forward `409` rejection + `--force`, merge-aware `pull`, path-traversal/tampered-SHA rejection, constant-time Bearer auth, and `/api/commitdiff` + `/api/blame`.
+
+---
+
+## Supported Commands (18 CLI Commands)
+
+* **Repository & Inspection:** `init`, `clone [--token]`, `status`, `log`, `diff [--cached]`
+* **Staging & Committing:** `add <files...>`, `rm [--cached] <files...>`, `commit -m "..." [--amend]`, `config [key] [value] [-l]`
+* **Branching & Merging:** `branch [name] [-d]`, `checkout <branch>`, `merge <branch>`
+* **Remote Sync & Server:** `remote [add|remove]`, `push [remote] [branch] [-f|--force] [-t|--token]`, `pull [remote] [branch] [-t|--token]`, `webui [path] [-p] [--host] [-t|--token]`
+* **Low-Level Plumbing:** `hash-object <file> [-w]`, `cat-file <hash> [-p|-t|-s]`
+
+---
+
+## Capabilities & Known Trade-offs
+
+* **What works today:** Complete local & distributed Git workflow over HTTP, exact Git-compatible loose object store, line-level `diff3` + LCA merging, non-fast-forward protection, optional Bearer token auth, and a cross-platform Electron + React UI.
+* **Intentional scope boundaries (system-design next steps):**
+  * Uses loose objects only (no `.pack`/`.idx` delta packfiles) and a JSON staging index instead of binary `DIRC`.
+  * Plain HTTP transport (terminate TLS with Nginx/Caddy/tunnel in untrusted networks); single shared Bearer token rather than multi-user RBAC.
+
+---
+
+## Project Structure
+
+```text
+GitBro/
+├── mygit/                     # Core VCS Engine & CLI (ESM Node.js)
+│   ├── bin/gitbro.js          # Commander.js entry point (19 commands)
+│   ├── src/                   # Command implementations & HTTP server (webui.js)
+│   │   └── utils/             # objects.js, repository.js, ignore.js, cli.js
+│   └── test/                  # node:test unit & integration suites
+├── gitbro-desktop/            # Electron + React + Tailwind Desktop App
+│   ├── electron/              # Main process (ELECTRON_RUN_AS_NODE sidecar) & preload IPC
+│   └── src/App.jsx            # Commit graph, diff/blame viewer, conflict resolver
+└── README.md
+```
+
+## License
+
+MIT

@@ -18,6 +18,11 @@ export function sha1(buffer) {
   return crypto.createHash('sha1').update(buffer).digest('hex');
 }
 
+export function hasObject(hash, gitRoot) {
+  if (typeof hash !== 'string' || !/^[a-f0-9]{40}$/.test(hash)) return false;
+  return fs.existsSync(path.join(gitRoot, 'objects', hash.slice(0, 2), hash.slice(2)));
+}
+
 export function writeObject(type, content, gitRoot) {
   const contentBuf = Buffer.isBuffer(content) ? content : Buffer.from(content);
   const header = Buffer.from(`${type} ${contentBuf.length}\0`);

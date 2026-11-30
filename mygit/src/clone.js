@@ -1,53 +1,35 @@
 import fs from 'fs';
 import path from 'path';
 import zlib from 'zlib';
-import { getGitRoot } from './utils/objects.js';
+import { sha1 } from './utils/objects.js';
+import { getCommitTree, syncWorkingTree } from './utils/repository.js';
 import { init } from './init.js';
+import { getConfigValue } from './config.js';
 import { fatal, ExitCode } from './utils/cli.js';
 
-async function getJSON(url) {
-  try {
-    const result = await fetch(url, {
-      headers: { 'Bypass-Tunnel-Reminder': 'true' }
-    });
-    if (!result.ok) throw new Error(`HTTP ${result.status}`);
-    const text = await result.text();
-    try { return JSON.parse(text); }
-    catch { throw new Error('invalid JSON from server'); }
-  } catch (err) {
-    throw err;
-  }
+function resolveAuthHeaders(options = {}) {
+  const token = options.token || process.env.GITBRO_TOKEN || getConfigValue('auth.token') || '';
+  const headers = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+  return headers;
 }
 
-function readObject(sha, gitRoot) {
-  const file = path.join(gitRoot, 'objects', sha.slice(0,2), sha.slice(2));
-  const raw  = zlib.inflateSync(fs.readFileSync(file));
-  const ni   = raw.indexOf(0);
-  const [type] = raw.slice(0, ni).toString().split(' ');
-  return { type, content: raw.slice(ni + 1) };
-}
-
-function restoreTree(treeSHA, gitRoot, dir) {
-  const { content } = readObject(treeSHA, gitRoot);
-  let offset = 0;
-  while (offset < content.length) {
-    const ni   = content.indexOf(0, offset);
-    const [mode, name] = content.slice(offset, ni).toString().split(' ');
-    const sha  = content.slice(ni + 1, ni + 21).toString('hex');
-    offset     = ni + 21;
-    const dest = path.join(dir, name);
-    if (mode === '40000') {
-      fs.mkdirSync(dest, { recursive: true });
-      restoreTree(sha, gitRoot, dest);
-    } else {
-      const { content: blob } = readObject(sha, gitRoot);
-      fs.mkdirSync(path.dirname(dest), { recursive: true });
-      fs.writeFileSync(dest, blob);
+async function getJSON(url, options = {}) {
+  const result = await fetch(url, {
+    headers: resolveAuthHeaders(options),
+  });
+  if (!result.ok) {
+    if (result.status === 401) {
+      throw new Error('HTTP 401: Unauthorized (pass --token, set GITBRO_TOKEN, or configure auth.token)');
     }
+    throw new Error(`HTTP ${result.status}`);
   }
+  const text = await result.text();
+  try { return JSON.parse(text); }
+  catch { throw new Error('invalid JSON from server'); }
 }
 
-export async function clone(remoteUrl, targetDir) {
+export async function clone(remoteUrl, targetDir, options = {}) {
   // Derive folder name from URL if not given
   if (!targetDir) {
     targetDir = remoteUrl.split('/').pop().replace(/\.git$/, '') || 'repo';
@@ -64,8 +46,8 @@ export async function clone(remoteUrl, targetDir) {
   // Fetch all refs + objects from remote
   let payload;
   try {
-    payload = await getJSON(`${remoteUrl}/info/refs`);
-  } catch(e) {
+    payload = await getJSON(`${remoteUrl}/info/refs`, options);
+  } catch (e) {
     fatal(`fatal: could not reach '${remoteUrl}'\n  ${e.message}`, ExitCode.NETWORK);
   }
 
@@ -89,24 +71,32 @@ export async function clone(remoteUrl, targetDir) {
 
   const gitRoot = path.join(absTarget, '.gitbro');
 
-  // Write all objects
+  // Verify SHA-1 integrity and write all objects
   let written = 0;
-  for (const [sha, { type, content }] of Object.entries(objects)) {
+  for (const [sha, { type, content }] of Object.entries(objects || {})) {
     const buf     = Buffer.from(content, 'base64');
-    const objDir  = path.join(gitRoot, 'objects', sha.slice(0,2));
+    const store   = Buffer.concat([Buffer.from(`${type} ${buf.length}\0`), buf]);
+    if (sha1(store) !== sha) {
+      fatal(`fatal: remote object ${sha} failed SHA-1 integrity check`, ExitCode.NETWORK);
+    }
+    const objDir  = path.join(gitRoot, 'objects', sha.slice(0, 2));
     const objFile = path.join(objDir, sha.slice(2));
     if (!fs.existsSync(objFile)) {
-      const header = Buffer.from(`${type} ${buf.length}\0`);
       fs.mkdirSync(objDir, { recursive: true });
-      fs.writeFileSync(objFile, zlib.deflateSync(Buffer.concat([header, buf])));
+      fs.writeFileSync(objFile, zlib.deflateSync(store));
       written++;
     }
   }
 
-  // Write branch ref + HEAD
+  // Write branch ref, remote-tracking ref, and HEAD
   const refPath = path.join(gitRoot, 'refs', 'heads', branch);
   fs.mkdirSync(path.dirname(refPath), { recursive: true });
   fs.writeFileSync(refPath, tipSHA + '\n');
+
+  const trackingRefPath = path.join(gitRoot, 'refs', 'remotes', 'origin', branch);
+  fs.mkdirSync(path.dirname(trackingRefPath), { recursive: true });
+  fs.writeFileSync(trackingRefPath, tipSHA + '\n');
+
   fs.writeFileSync(path.join(gitRoot, 'HEAD'), `ref: refs/heads/${branch}\n`);
 
   // Store remote origin in config
@@ -116,9 +106,7 @@ export async function clone(remoteUrl, targetDir) {
   );
 
   // Restore working directory
-  const { content } = readObject(tipSHA, gitRoot);
-  const treeMatch   = content.toString().match(/^tree ([a-f0-9]{40})/m);
-  if (treeMatch) restoreTree(treeMatch[1], gitRoot, absTarget);
+  syncWorkingTree({}, getCommitTree(tipSHA, gitRoot), gitRoot, absTarget);
 
   console.log(`\x1b[32mDone! ${written} objects received.\x1b[0m`);
   console.log(`Branch: ${branch}  HEAD: ${tipSHA.slice(0,7)}`);

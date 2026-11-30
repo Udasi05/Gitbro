@@ -3,11 +3,16 @@ import path from 'path';
 import { writeObject, getGitRoot } from './utils/objects.js';
 import { loadIgnore, isIgnored } from './utils/ignore.js';
 import { fatal, ExitCode } from './utils/cli.js';
+import { getHeadTree } from './utils/repository.js';
 
 export function readIndex(gitRoot) {
   const indexPath = path.join(gitRoot, 'index');
   if (!fs.existsSync(indexPath)) return {};
-  return JSON.parse(fs.readFileSync(indexPath, 'utf8'));
+  const parsed = JSON.parse(fs.readFileSync(indexPath, 'utf8'));
+  if (!parsed || Array.isArray(parsed) || typeof parsed !== 'object') {
+    throw new Error('Invalid GitBro index');
+  }
+  return parsed;
 }
 
 export function writeIndex(gitRoot, index) {
@@ -18,6 +23,7 @@ export function writeIndex(gitRoot, index) {
 export function add(files) {
   const gitRoot = getGitRoot();
   const index = readIndex(gitRoot);
+  const committed = getHeadTree(gitRoot);
   const cwd = process.cwd();
   
   const ignoreRules = loadIgnore(gitRoot);
@@ -47,9 +53,16 @@ export function add(files) {
     const relPath = path.relative(cwd, absPath).split(path.sep).join('/');
 
     if (!fs.existsSync(absPath)) {
-      // If it exists in index but not on disk, stage the removal
-      if (index[relPath]) {
-        delete index[relPath];
+      // A missing committed file is represented explicitly by `null`, so a
+      // later commit can remove it from the parent tree. A missing uncommitted
+      // file simply disappears from the index.
+      const committedPaths = Object.keys(committed).filter((entry) => entry === relPath || entry.startsWith(`${relPath}/`));
+      const stagedPaths = Object.keys(index).filter((entry) => entry === relPath || entry.startsWith(`${relPath}/`));
+      if (committedPaths.length) {
+        committedPaths.forEach((entry) => { index[entry] = null; });
+        console.log(`remove '${relPath}'`);
+      } else if (stagedPaths.length) {
+        stagedPaths.forEach((entry) => { delete index[entry]; });
         console.log(`remove '${relPath}'`);
       } else {
         fatal(`fatal: pathspec '${file}' did not match any files`, ExitCode.USAGE);

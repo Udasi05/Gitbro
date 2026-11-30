@@ -1,31 +1,25 @@
 #!/usr/bin/env node
 
 import { program } from 'commander';
-import { init }                             from '../src/init.js';
-import { hashObject }                       from '../src/hashObject.js';
-import { add }                              from '../src/add.js';
-import { commit }                           from '../src/commit.js';
-import { log }                              from '../src/log.js';
-import { branch, checkout }                 from '../src/branch.js';
-import { status }                           from '../src/status.js';
-import { diff }                             from '../src/diff.js';
-import { merge }                            from '../src/merge.js';
+import { init } from '../src/init.js';
+import { hashObject } from '../src/hashObject.js';
+import { add } from '../src/add.js';
+import { commit } from '../src/commit.js';
+import { log } from '../src/log.js';
+import { branch, checkout } from '../src/branch.js';
+import { status } from '../src/status.js';
+import { diff } from '../src/diff.js';
+import { merge } from '../src/merge.js';
 import { remoteAdd, remoteRemove, remoteList } from '../src/remote.js';
-import { push }                             from '../src/push.js';
-import { pull }                             from '../src/pull.js';
-import { webui }                            from '../src/webui.js';
-import { configCmd }                        from '../src/config.js';
-import { clone }                            from '../src/clone.js';
-import { amend }                            from '../src/amend.js';
-import { catFile }                          from '../src/catFile.js';
-import { rm }                               from '../src/rm.js';
-import { getCompletionScript, ExitCode }    from '../src/utils/cli.js';
-
-const completionCommands = [
-  'init', 'clone', 'config', 'hash-object', 'add', 'commit', 'log', 'status',
-  'branch', 'checkout', 'merge', 'diff', 'remote', 'push', 'pull', 'webui',
-  'commit-amend', 'amend', 'cat-file', 'rm', 'completion', 'help'
-];
+import { push } from '../src/push.js';
+import { pull } from '../src/pull.js';
+import { webui } from '../src/webui.js';
+import { configCmd, getConfigValue } from '../src/config.js';
+import { clone } from '../src/clone.js';
+import { amend } from '../src/amend.js';
+import { catFile } from '../src/catFile.js';
+import { rm } from '../src/rm.js';
+import { fatal, ExitCode } from '../src/utils/cli.js';
 
 program
   .name('gitbro')
@@ -38,10 +32,11 @@ program.command('init [directory]')
 
 program.command('clone <url> [directory]')
   .description('Clone a remote repository locally')
-  .action((url, dir) => clone(url, dir));
+  .option('-t, --token <token>', 'Bearer token for authenticated remotes (or set GITBRO_TOKEN / config auth.token)')
+  .action((url, dir, opts) => clone(url, dir, opts));
 
 program.command('config [key] [value]')
-  .description('Get or set config values  (e.g. user.name "Anish")')
+  .description('Get or set config values (e.g. user.name "Anish")')
   .option('-l, --list', 'List all config values')
   .action((key, value, opts) => configCmd(key, value, opts));
 
@@ -50,20 +45,38 @@ program.command('hash-object <file>')
   .option('-w, --write', 'Write blob into object store')
   .action((file, opts) => hashObject(file, opts.write));
 
+program.command('cat-file <hash>')
+  .description('Provide content or type and size information for repository objects')
+  .option('-p, --pretty', 'Pretty-print the contents of <hash> based on its type')
+  .option('-t, --type', 'Show the object type identified by <hash>')
+  .option('-s, --size', 'Show the object size identified by <hash>')
+  .action((hash, options) => catFile(hash, options));
+
 program.command('add <files...>')
   .description('Stage files for the next commit')
   .action((files) => add(files));
 
+program.command('rm <files...>')
+  .description('Remove files from the working tree and from the index')
+  .option('--cached', 'Only remove from the index, keep on disk')
+  .action((files, opts) => rm(files, opts));
+
 program.command('commit')
-  .description('Record staged changes as a new commit')
-  .requiredOption('-m, --message <message>', 'Commit message')
+  .description('Record staged changes as a new commit (or --amend the last commit)')
+  .option('-m, --message <message>', 'Commit message')
+  .option('--amend', 'Amend the last commit (change message or include staged changes)')
   .option('--author <n>', 'Author name (overrides config)')
-  .option('--email <e>',  'Author email (overrides config)')
-  .action(async (opts) => {
-    // Pull name/email from global config if not passed
-    const { getConfigValue } = await import('../src/config.js');
-    const name  = opts.author || getConfigValue('user.name')  || 'Developer';
-    const email = opts.email  || getConfigValue('user.email') || 'dev@gitbro.local';
+  .option('--email <e>', 'Author email (overrides config)')
+  .action((opts) => {
+    if (opts.amend) {
+      amend(opts.message);
+      return;
+    }
+    if (!opts.message) {
+      fatal("error: required option '-m, --message <message>' not specified", ExitCode.USAGE);
+    }
+    const name = opts.author || getConfigValue('user.name') || 'Developer';
+    const email = opts.email || getConfigValue('user.email') || 'dev@gitbro.local';
     commit(opts.message, name, email);
   });
 
@@ -100,60 +113,28 @@ remote.action(() => remoteList());
 
 program.command('push [remote] [branch]')
   .description('Push current branch to a remote')
-  .action((r, b) => push(r || 'origin', b));
+  .option('-f, --force', 'Force push (overwrite non-fast-forward remote ref)')
+  .option('-t, --token <token>', 'Bearer token for authenticated remotes (or set GITBRO_TOKEN / config auth.token)')
+  .action((r, b, opts) => push(r || 'origin', b, opts));
 
 program.command('pull [remote] [branch]')
   .description('Fetch and merge from a remote')
-  .action((r, b) => pull(r || 'origin', b));
-
-
+  .option('-t, --token <token>', 'Bearer token for authenticated remotes (or set GITBRO_TOKEN / config auth.token)')
+  .action((r, b, opts) => pull(r || 'origin', b, opts));
 
 program.command('webui [path]')
-  .description('Launch full GitHub-style web interface')
+  .description('Start the HTTP API server for a GitBro repository')
   .option('-p, --port <port>', 'Port to listen on', '9000')
-  .action((repoPath, opts) => webui(repoPath || '.', parseInt(opts.port)));
-
-program.command('commit-amend')
-  .description('Amend the last commit (change message or add staged files)')
-  .option('-m, --message <message>', 'New commit message (optional)')
-  .action((opts) => amend(opts.message));
-
-program.command('amend')
-  .description('Alias for commit-amend (amend the last commit)')
-  .option('-m, --message <message>', 'New commit message (optional)')
-  .action((opts) => amend(opts.message));
-
-program.command('completion [shell]')
-  .description('Print shell completion script for bash, zsh, or fish')
-  .action((shell = 'bash') => {
-    const normalized = String(shell).toLowerCase();
-    if (!['bash', 'zsh', 'fish'].includes(normalized)) {
-      console.error(`fatal: unsupported shell '${shell}'`);
-      process.exit(ExitCode.USAGE);
-    }
-    process.stdout.write(getCompletionScript(normalized, completionCommands));
-  });
-
-program.command('cat-file <hash>')
-  .description('Provide content or type and size information for repository objects')
-  .option('-p, --pretty', 'Pretty-print the contents of <hash> based on its type')
-  .option('-t, --type', 'Show the object type identified by <hash>')
-  .option('-s, --size', 'Show the object size identified by <hash>')
-  .action((hash, options) => {
-    catFile(hash, options);
-  });
-
-program.command('rm <files...>')
-  .description('Remove files from the working tree and from the index')
-  .option('--cached', 'Only remove from the index, keep on disk')
-  .action((files, opts) => rm(files, opts));
+  .option('--host <host>', 'Network interface to bind', '0.0.0.0')
+  .option('-t, --token <token>', 'Require Bearer token authentication (or set GITBRO_TOKEN)')
+  .action((repoPath, opts) => webui(repoPath || '.', parseInt(opts.port), opts.host, { token: opts.token }));
 
 program.exitOverride();
 
 try {
   program.parse(process.argv);
 } catch (error) {
-  if (error.code === 'commander.helpDisplayed') {
+  if (error.code === 'commander.helpDisplayed' || error.code === 'commander.version') {
     process.exit(0);
   }
   if (error.code === 'commander.unknownCommand') {

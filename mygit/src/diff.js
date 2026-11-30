@@ -1,52 +1,17 @@
 import fs from 'fs';
 import path from 'path';
-import { readObject, sha1, getGitRoot } from './utils/objects.js';
+import { readObject, getGitRoot } from './utils/objects.js';
+import { getHeadTree } from './utils/repository.js';
 import { readIndex } from './add.js';
-
-// Get committed file SHAs from HEAD tree
-function getCommittedFiles(gitRoot) {
-  const headPath = path.join(gitRoot, 'HEAD');
-  const headContent = fs.readFileSync(headPath, 'utf8').trim();
-
-  let commitSHA = null;
-  if (headContent.startsWith('ref: ')) {
-    const refPath = path.join(gitRoot, headContent.slice(5));
-    if (!fs.existsSync(refPath)) return {};
-    commitSHA = fs.readFileSync(refPath, 'utf8').trim();
-  } else {
-    commitSHA = headContent;
-  }
-
-  const { content } = readObject(commitSHA, gitRoot);
-  const treeMatch = content.toString().match(/^tree ([a-f0-9]{40})/m);
-  if (!treeMatch) return {};
-  return readTree(treeMatch[1], gitRoot, '');
-}
-
-function readTree(treeSHA, gitRoot, prefix) {
-  const { content } = readObject(treeSHA, gitRoot);
-  const files = {};
-  let offset = 0;
-  while (offset < content.length) {
-    const nullIdx = content.indexOf(0, offset);
-    const header = content.slice(offset, nullIdx).toString();
-    const [mode, name] = header.split(' ');
-    const sha = content.slice(nullIdx + 1, nullIdx + 21).toString('hex');
-    offset = nullIdx + 21;
-    const fullPath = prefix ? `${prefix}/${name}` : name;
-    if (mode === '40000') Object.assign(files, readTree(sha, gitRoot, fullPath));
-    else files[fullPath] = sha;
-  }
-  return files;
-}
 
 // -------------------------------------------------------
 // Myers diff algorithm — the same core algorithm real Git uses
 // Returns an array of { type: 'equal'|'insert'|'delete', line }
 // -------------------------------------------------------
-function myersDiff(oldLines, newLines) {
+export function myersDiff(oldLines, newLines) {
   const o = oldLines.length;
   const n = newLines.length;
+  if (o === 0 && n === 0) return [];
   const max = o + n;
 
   // v[k] stores the furthest x we can reach on diagonal k
@@ -223,7 +188,9 @@ function flushHunk(lines, oldStart, newStart) {
 export function diff(options = {}) {
   const gitRoot = getGitRoot();
   const repoRoot = path.dirname(gitRoot);
-  const committed = getCommittedFiles(gitRoot);
+  const committed = Object.fromEntries(
+    Object.entries(getHeadTree(gitRoot)).map(([file, entry]) => [file, entry.sha]),
+  );
   const index = readIndex(gitRoot);
 
   if (options.cached) {
@@ -233,7 +200,9 @@ export function diff(options = {}) {
       const oldContent = committed[file]
         ? readObject(committed[file], gitRoot).content.toString('utf8')
         : '';
-      const newContent = readObject(stagedSHA, gitRoot).content.toString('utf8');
+      const newContent = stagedSHA === null
+        ? ''
+        : readObject(stagedSHA, gitRoot).content.toString('utf8');
       if (printDiff(file, oldContent, newContent)) anyDiff = true;
     }
     if (!anyDiff) console.log('(no staged changes)');
@@ -246,7 +215,7 @@ export function diff(options = {}) {
       const diskPath = path.join(repoRoot, file);
 
       // Get "old" content: from index if staged, else from last commit
-      const baseSHA = index[file] || committed[file];
+      const baseSHA = Object.hasOwn(index, file) ? index[file] : committed[file];
       const oldContent = baseSHA
         ? readObject(baseSHA, gitRoot).content.toString('utf8')
         : '';

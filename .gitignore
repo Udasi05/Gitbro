@@ -1,99 +1,32 @@
 # Dependencies
 node_modules/
 package-lock.json
-yarn.lock
 npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-lock.yaml
 
 # Build outputs
 dist/
+dist-electron/
 build/
 out/
-*.app
 *.exe
+*.app
 
-# Environment files
+# Environment & cache
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
+.vite/
+.cache/
+coverage/
+*.log
 
-# IDE & Editor
-.vscode/
-.idea/
-*.swp
-*.swo
-*~
-.DS_Store
-*.sublime-project
-*.sublime-workspace
-
-# OS files
-Thumbs.db
-.Thumbs.db
-.DS_Store
-.AppleDouble
-.LSOverride
-
-# GitBro specific
+# GitBro metadata
 .gitbro/
-.gitbroignore
 *.gitbro
 
-# Cache & temp files
-.cache/
-.tmp/
-temp/
-tmp/
-*.tmp
-*.temp
-
-# Logs
-*.log
-logs/
-
-# Electron
-electron/dist/
-
-# Vite
-.vite/
-
-# Coverage
-coverage/
-.nyc_output/
-
-# PM2
-pm2-logs/
-
-# IDE generated files
-.classpath
-.project
-.c9/
-*.launch
-.settings/
-*.sublime-workspace
-
-# Local development
-*.local.json
-config.local.js
-
-# macOS
-.AppleDouble
-.LSOverride
-.DocumentRevisions-V100
-.fseventsd
-.TemporaryItems
-.Trashes
-.VolumeIcon.icns
-.com.apple.timemachine.donotpresent
-
-# Windows
-ehthumbs.db
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
 Desktop.ini
-$RECYCLE.BIN/
-
-# Linux
-.directory
-*~
-.nfs*

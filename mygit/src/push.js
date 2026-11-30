@@ -1,8 +1,19 @@
-import fs   from 'fs';
+import fs from 'fs';
 import path from 'path';
 import zlib from 'zlib';
-import { readObject, getGitRoot } from './utils/objects.js';
+import { readObject, getGitRoot, hasObject } from './utils/objects.js';
 import { getRemoteUrl } from './remote.js';
+import { getConfigValue } from './config.js';
+
+function resolveAuthHeaders(options = {}, extra = {}) {
+  const token = options.token || process.env.GITBRO_TOKEN || getConfigValue('auth.token') || '';
+  const headers = {
+    'User-Agent': 'gitbro-cli',
+    ...extra,
+  };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  return headers;
+}
 
 // Walk from a commit SHA and collect every reachable object SHA
 function collectObjects(startSHA, gitRoot, stopSHA = null, seen = new Set()) {
@@ -34,48 +45,30 @@ function collectObjects(startSHA, gitRoot, stopSHA = null, seen = new Set()) {
   return seen;
 }
 
-function getAllRefs(gitRoot) {
-  const refs  = {};
-  const heads = path.join(gitRoot, 'refs', 'heads');
-  if (!fs.existsSync(heads)) return refs;
-  for (const branch of fs.readdirSync(heads)) {
-    refs[`refs/heads/${branch}`] =
-      fs.readFileSync(path.join(heads, branch), 'utf8').trim();
-  }
-  return refs;
-}
+async function postJSON(url, payload, options = {}) {
+  const jsonStr = JSON.stringify(payload);
+  const gzipped = zlib.gzipSync(Buffer.from(jsonStr, 'utf8'));
 
-async function postJSON(url, payload) {
+  const result = await fetch(url, {
+    method: 'POST',
+    headers: resolveAuthHeaders(options, {
+      'Content-Type': 'application/json',
+      'Content-Encoding': 'gzip',
+    }),
+    body: gzipped
+  });
+  const text = await result.text();
   try {
-    const jsonStr = JSON.stringify(payload);
-    const gzipped = zlib.gzipSync(Buffer.from(jsonStr, 'utf8'));
-
-    const result = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Content-Encoding': 'gzip',
-        'Bypass-Tunnel-Reminder': 'true',
-        'User-Agent': 'gitbro-cli'
-      },
-      body: gzipped
-    });
-    const text = await result.text();
-    try { 
-      const data = JSON.parse(text); 
-      data.status = result.status;
-      return data;
-    } catch { 
-      return { raw: text, status: result.status, statusText: result.statusText }; 
-    }
-  } catch (err) {
-    throw err;
+    const data = JSON.parse(text);
+    data.status = result.status;
+    return data;
+  } catch {
+    return { raw: text, status: result.status, statusText: result.statusText };
   }
 }
 
-export async function push(remoteName = 'origin', branchName) {
+export async function push(remoteName = 'origin', branchName, options = {}) {
   const gitRoot  = getGitRoot();
-  const repoRoot = path.dirname(gitRoot);
   const baseUrl  = getRemoteUrl(remoteName);
 
   // Figure out which branch to push
@@ -95,15 +88,26 @@ export async function push(remoteName = 'origin', branchName) {
   const tipSHA = fs.readFileSync(refPath, 'utf8').trim();
   console.log(`Pushing branch '${branch}' (${tipSHA.slice(0,7)}) to ${baseUrl}...`);
 
-  // Optimization: see what the remote already has so we don't upload 10MB of old history
+  // Optimization: see what the remote already has so we don't upload old history
   let remoteSHA = null;
   try {
-    const info = await fetch(`${baseUrl}/info/refs`, { headers: { 'Bypass-Tunnel-Reminder': 'true', 'User-Agent': 'gitbro-cli' } }).then(r=>r.json());
-    if (info && info.refs) remoteSHA = info.refs[`refs/heads/${branch}`];
-  } catch(e) {}
+    const infoRes = await fetch(`${baseUrl}/info/refs`, {
+      headers: resolveAuthHeaders(options),
+    });
+    if (infoRes.ok) {
+      const info = await infoRes.json();
+      if (info && info.refs) remoteSHA = info.refs[`refs/heads/${branch}`] || null;
+    }
+  } catch {}
 
-  // Collect newly reachable objects
-  const allSHAs = collectObjects(tipSHA, gitRoot, remoteSHA);
+  if (remoteSHA && remoteSHA === tipSHA && !options.force) {
+    console.log('Everything up-to-date');
+    return;
+  }
+
+  // Only stop traversal at remoteSHA if we actually have that commit locally
+  const stopSHA = (remoteSHA && hasObject(remoteSHA, gitRoot)) ? remoteSHA : null;
+  const allSHAs = collectObjects(tipSHA, gitRoot, stopSHA);
   const objects = {};
   for (const sha of allSHAs) {
     const { type, content } = readObject(sha, gitRoot);
@@ -112,18 +116,19 @@ export async function push(remoteName = 'origin', branchName) {
 
   const refs = { [`refs/heads/${branch}`]: tipSHA };
 
-  // POST to the server's /receive endpoint
   try {
-    const result = await postJSON(`${baseUrl}/receive`, { refs, objects });
+    const result = await postJSON(`${baseUrl}/receive`, { refs, objects, force: Boolean(options.force) }, options);
     if (result.ok) {
       console.log(`\x1b[32mTo ${baseUrl}`);
       console.log(`   ${tipSHA.slice(0,7)}  ${branch} → ${branch}\x1b[0m`);
       console.log(`${result.written} object(s) written on remote.`);
     } else {
-      console.error('push failed:', result);
+      console.error(`! [rejected] ${branch} -> ${branch} (${result.error || 'push failed'})`);
+      process.exitCode = 1;
     }
   } catch (e) {
     console.error(`fatal: could not connect to remote '${remoteName}' at ${baseUrl}`);
     console.error(`  ${e.message}`);
+    process.exitCode = 4;
   }
 }

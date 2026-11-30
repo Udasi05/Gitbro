@@ -3,8 +3,45 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    color-scheme: light;
+  }
+
   body {
-    @apply bg-slate-50 text-slate-900 antialiased overflow-hidden select-none;
+    @apply bg-slate-100 text-slate-900 antialiased overflow-hidden select-none;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  button, input, select, textarea {
+    @apply outline-none;
+  }
+
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+    @apply ring-2 ring-indigo-500 ring-offset-2;
+  }
+}
+
+@layer components {
+  .app-shell {
+    background:
+      radial-gradient(circle at 80% -10%, rgba(129, 140, 248, 0.16), transparent 30rem),
+      #f8fafc;
+  }
+
+  .surface {
+    @apply bg-white border border-slate-200/80 shadow-sm;
+  }
+
+  .action-button {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-bold transition-all duration-150 disabled:pointer-events-none disabled:opacity-50;
+  }
+
+  .action-button-secondary {
+    @apply action-button border border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-950;
+  }
+
+  .action-button-primary {
+    @apply action-button border border-indigo-600 bg-indigo-600 text-white shadow-sm shadow-indigo-200 hover:bg-indigo-500 hover:shadow-md;
   }
 }
 
@@ -22,4 +59,9 @@
 }
 ::-webkit-scrollbar-thumb:hover {
   background: #94a3b8;
+}
+
+::selection {
+  background: #c7d2fe;
+  color: #312e81;
 }

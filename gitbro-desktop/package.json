@@ -38,6 +38,18 @@
       "dist/**/*",
       "electron/**/*"
     ],
+    "extraResources": [
+      {
+        "from": "../mygit",
+        "to": "mygit",
+        "filter": [
+          "bin/**/*",
+          "src/**/*",
+          "package.json",
+          "node_modules/**/*"
+        ]
+      }
+    ],
     "win": {
       "target": [
         "nsis"

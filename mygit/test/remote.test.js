@@ -1,0 +1,252 @@
+import { describe, it, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { init } from '../src/init.js';
+import { createWebuiServer } from '../src/webui.js';
+import { readObject, sha1 } from '../src/utils/objects.js';
+import { getHeadSHA, parseCommit } from '../src/utils/repository.js';
+
+const gitbroCli = fileURLToPath(new URL('../bin/gitbro.js', import.meta.url));
+
+function runCli(cwd, args) {
+  return new Promise((resolve, reject) => {
+    const proc = spawn(process.execPath, [gitbroCli, ...args], { cwd });
+    let stdout = '';
+    let stderr = '';
+    proc.stdout.on('data', (chunk) => { stdout += chunk.toString(); });
+    proc.stderr.on('data', (chunk) => { stderr += chunk.toString(); });
+    proc.on('error', reject);
+    proc.on('close', (status) => resolve({ status, stdout, stderr }));
+  });
+}
+
+async function startServerRepo() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gitbro-srv-'));
+  init(dir);
+  const gitRoot = path.join(dir, '.gitbro');
+  const server = createWebuiServer(gitRoot);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  return {
+    dir,
+    gitRoot,
+    server,
+    url: `http://127.0.0.1:${port}`,
+    cleanup: async () => {
+      await new Promise((resolve) => server.close(resolve));
+      fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
+    },
+  };
+}
+
+describe('HTTP remote transport: push, pull, clone & security', () => {
+  let rootTemp;
+
+  before(() => {
+    rootTemp = fs.mkdtempSync(path.join(os.tmpdir(), 'gitbro-clients-'));
+  });
+
+  after(() => {
+    fs.rmSync(rootTemp, { recursive: true, force: true, maxRetries: 3 });
+  });
+
+  it('supports push -> clone, incremental push, and up-to-date no-op', async () => {
+    const remote = await startServerRepo();
+    try {
+      const clientA = path.join(rootTemp, 'clientA');
+      fs.mkdirSync(clientA);
+      assert.equal((await runCli(clientA, ['init'])).status, 0);
+      fs.writeFileSync(path.join(clientA, 'README.md'), '# GitBro\n');
+      assert.equal((await runCli(clientA, ['add', 'README.md'])).status, 0);
+      assert.equal((await runCli(clientA, ['commit', '-m', 'Initial commit'])).status, 0);
+      assert.equal((await runCli(clientA, ['remote', 'add', 'origin', remote.url])).status, 0);
+
+      const push1 = await runCli(clientA, ['push', 'origin', 'main']);
+      assert.equal(push1.status, 0);
+
+      // Push again with no new commits -> Everything up-to-date
+      const pushNoop = await runCli(clientA, ['push', 'origin', 'main']);
+      assert.equal(pushNoop.status, 0);
+      assert.match(pushNoop.stdout, /Everything up-to-date/);
+
+      // Clone from server into clientB
+      const cloneRes = await runCli(rootTemp, ['clone', remote.url, 'clientB']);
+      assert.equal(cloneRes.status, 0);
+      const clientB = path.join(rootTemp, 'clientB');
+      assert.equal(fs.readFileSync(path.join(clientB, 'README.md'), 'utf8'), '# GitBro\n');
+      assert.equal(
+        getHeadSHA(path.join(clientB, '.gitbro')),
+        getHeadSHA(path.join(clientA, '.gitbro')),
+      );
+
+      // Incremental push sends only newly created objects
+      fs.writeFileSync(path.join(clientA, 'notes.txt'), 'v2\n');
+      assert.equal((await runCli(clientA, ['add', 'notes.txt'])).status, 0);
+      assert.equal((await runCli(clientA, ['commit', '-m', 'Add notes'])).status, 0);
+      const push2 = await runCli(clientA, ['push', 'origin', 'main']);
+      assert.equal(push2.status, 0);
+      assert.match(push2.stdout, /3 object\(s\) written on remote\./); // 1 blob + 1 tree + 1 commit
+    } finally {
+      await remote.cleanup();
+    }
+  });
+
+  it('rejects non-fast-forward push unless --force is passed', async () => {
+    const remote = await startServerRepo();
+    try {
+      const dev1 = path.join(rootTemp, 'dev1');
+      fs.mkdirSync(dev1);
+      assert.equal((await runCli(dev1, ['init'])).status, 0);
+      fs.writeFileSync(path.join(dev1, 'app.txt'), 'base\n');
+      assert.equal((await runCli(dev1, ['add', '.'])).status, 0);
+      assert.equal((await runCli(dev1, ['commit', '-m', 'Base'])).status, 0);
+      assert.equal((await runCli(dev1, ['remote', 'add', 'origin', remote.url])).status, 0);
+      assert.equal((await runCli(dev1, ['push', 'origin', 'main'])).status, 0);
+
+      assert.equal((await runCli(rootTemp, ['clone', remote.url, 'dev2'])).status, 0);
+      const dev2 = path.join(rootTemp, 'dev2');
+
+      // dev2 pushes first
+      fs.writeFileSync(path.join(dev2, 'app.txt'), 'from dev2\n');
+      assert.equal((await runCli(dev2, ['add', '.'])).status, 0);
+      assert.equal((await runCli(dev2, ['commit', '-m', 'Dev2 change'])).status, 0);
+      assert.equal((await runCli(dev2, ['push', 'origin', 'main'])).status, 0);
+      const dev2SHA = getHeadSHA(path.join(dev2, '.gitbro'));
+
+      // dev1 creates a diverged commit and tries normal push -> must be rejected
+      fs.writeFileSync(path.join(dev1, 'app.txt'), 'from dev1\n');
+      assert.equal((await runCli(dev1, ['add', '.'])).status, 0);
+      assert.equal((await runCli(dev1, ['commit', '-m', 'Dev1 diverged'])).status, 0);
+      const dev1SHA = getHeadSHA(path.join(dev1, '.gitbro'));
+
+      const rejected = await runCli(dev1, ['push', 'origin', 'main']);
+      assert.notEqual(rejected.status, 0);
+      assert.match(rejected.stderr, /non-fast-forward/);
+      assert.equal(fs.readFileSync(path.join(remote.gitRoot, 'refs', 'heads', 'main'), 'utf8').trim(), dev2SHA);
+
+      // Push with --force succeeds and updates remote ref
+      const forced = await runCli(dev1, ['push', 'origin', 'main', '--force']);
+      assert.equal(forced.status, 0);
+      assert.equal(fs.readFileSync(path.join(remote.gitRoot, 'refs', 'heads', 'main'), 'utf8').trim(), dev1SHA);
+    } finally {
+      await remote.cleanup();
+    }
+  });
+
+  it('handles fast-forward pull (including deletions), ahead-of-remote pull, auto-merge pull, and conflict pull', async () => {
+    const remote = await startServerRepo();
+    try {
+      const a = path.join(rootTemp, 'pullA');
+      fs.mkdirSync(a);
+      assert.equal((await runCli(a, ['init'])).status, 0);
+      const baseText = ['L1', 'L2', 'L3', 'L4', 'L5'].join('\n');
+      fs.writeFileSync(path.join(a, 'shared.txt'), baseText);
+      fs.writeFileSync(path.join(a, 'old.txt'), 'remove me\n');
+      assert.equal((await runCli(a, ['add', '.'])).status, 0);
+      assert.equal((await runCli(a, ['commit', '-m', 'Base'])).status, 0);
+      assert.equal((await runCli(a, ['remote', 'add', 'origin', remote.url])).status, 0);
+      assert.equal((await runCli(a, ['push', 'origin', 'main'])).status, 0);
+
+      assert.equal((await runCli(rootTemp, ['clone', remote.url, 'pullB'])).status, 0);
+      const b = path.join(rootTemp, 'pullB');
+
+      // 1. Fast-forward pull removing deleted file and recording tracking ref
+      assert.equal((await runCli(a, ['rm', 'old.txt'])).status, 0);
+      assert.equal((await runCli(a, ['commit', '-m', 'Delete old.txt'])).status, 0);
+      assert.equal((await runCli(a, ['push', 'origin', 'main'])).status, 0);
+
+      const ffPull = await runCli(b, ['pull', 'origin', 'main']);
+      assert.equal(ffPull.status, 0);
+      assert.match(ffPull.stdout, /Fast-forward/);
+      assert.equal(fs.existsSync(path.join(b, 'old.txt')), false);
+      assert.equal(
+        fs.readFileSync(path.join(b, '.gitbro', 'refs', 'remotes', 'origin', 'main'), 'utf8').trim(),
+        getHeadSHA(path.join(a, '.gitbro')),
+      );
+
+      // 2. Local is ahead of remote -> pull preserves local commit
+      fs.writeFileSync(path.join(b, 'shared.txt'), baseText.replace('L5', 'L5 [B]'));
+      assert.equal((await runCli(b, ['add', 'shared.txt'])).status, 0);
+      assert.equal((await runCli(b, ['commit', '-m', 'B edits bottom'])).status, 0);
+      const bAheadSHA = getHeadSHA(path.join(b, '.gitbro'));
+
+      const aheadPull = await runCli(b, ['pull', 'origin', 'main']);
+      assert.equal(aheadPull.status, 0);
+      assert.match(aheadPull.stdout, /Already up to date\./);
+      assert.equal(getHeadSHA(path.join(b, '.gitbro')), bAheadSHA);
+
+      // 3. Diverged non-overlapping edit -> pull auto-merges into 2-parent merge commit
+      fs.writeFileSync(path.join(a, 'shared.txt'), baseText.replace('L1', 'L1 [A]'));
+      assert.equal((await runCli(a, ['add', 'shared.txt'])).status, 0);
+      assert.equal((await runCli(a, ['commit', '-m', 'A edits top'])).status, 0);
+      assert.equal((await runCli(a, ['push', 'origin', 'main'])).status, 0);
+      const aTip = getHeadSHA(path.join(a, '.gitbro'));
+
+      const mergePull = await runCli(b, ['pull', 'origin', 'main']);
+      assert.equal(mergePull.status, 0);
+      assert.match(mergePull.stdout, /Merge made/);
+      const mergedContent = fs.readFileSync(path.join(b, 'shared.txt'), 'utf8');
+      assert.match(mergedContent, /L1 \[A\]/);
+      assert.match(mergedContent, /L5 \[B\]/);
+      const bMergeCommit = parseCommit(readObject(getHeadSHA(path.join(b, '.gitbro')), path.join(b, '.gitbro')).content);
+      assert.deepEqual(bMergeCommit.parents, [bAheadSHA, aTip]);
+
+      // 4. Diverged conflicting edit -> pull writes conflict markers + MERGE_HEAD
+      assert.equal((await runCli(b, ['push', 'origin', 'main'])).status, 0);
+      assert.equal((await runCli(a, ['pull', 'origin', 'main'])).status, 0);
+
+      fs.writeFileSync(path.join(a, 'shared.txt'), 'conflict-A\n');
+      assert.equal((await runCli(a, ['add', 'shared.txt'])).status, 0);
+      assert.equal((await runCli(a, ['commit', '-m', 'A conflict'])).status, 0);
+      assert.equal((await runCli(a, ['push', 'origin', 'main'])).status, 0);
+
+      fs.writeFileSync(path.join(b, 'shared.txt'), 'conflict-B\n');
+      assert.equal((await runCli(b, ['add', 'shared.txt'])).status, 0);
+      assert.equal((await runCli(b, ['commit', '-m', 'B conflict'])).status, 0);
+
+      const conflictPull = await runCli(b, ['pull', 'origin', 'main']);
+      assert.equal(conflictPull.status, 0);
+      assert.match(conflictPull.stdout, /Auto-merging finished with 1 conflict\(s\)\./);
+      assert.equal(fs.existsSync(path.join(b, '.gitbro', 'MERGE_HEAD')), true);
+    } finally {
+      await remote.cleanup();
+    }
+  });
+
+  it('rejects path-traversal refs and tampered SHA-1 objects on POST /receive', async () => {
+    const remote = await startServerRepo();
+    try {
+      const content = Buffer.from('hello');
+      const validStore = Buffer.concat([Buffer.from(`blob ${content.length}\0`), content]);
+      const validSha = sha1(validStore);
+
+      // Tampered SHA-1 object
+      const badObjRes = await fetch(`${remote.url}/receive`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          refs: {},
+          objects: { ['f'.repeat(40)]: { type: 'blob', content: content.toString('base64') } },
+        }),
+      });
+      assert.equal(badObjRes.status, 400);
+
+      // Path-traversal ref
+      const badRefRes = await fetch(`${remote.url}/receive`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          refs: { 'refs/heads/../../HEAD': validSha },
+          objects: { [validSha]: { type: 'blob', content: content.toString('base64') } },
+        }),
+      });
+      assert.equal(badRefRes.status, 400);
+    } finally {
+      await remote.cleanup();
+    }
+  });
+});

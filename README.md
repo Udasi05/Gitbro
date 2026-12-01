@@ -1,6 +1,6 @@
 # GitBro — Custom Git-Compatible VCS Engine & Desktop Client
 
-GitBro is a distributed version control system engineered from scratch in **Node.js** with **zero Git dependencies** (only `commander` for CLI parsing). It implements Git's core internals—content-addressable SHA-1/zlib object storage, recursive binary trees, multi-parent commits, an optimized Myers diff engine, line-level `diff3` three-way merging with Lowest Common Ancestor (LCA) traversal, an authenticated HTTP remote sync server, and a clean, solid-styled **Electron + React** desktop client.
+GitBro is a distributed version control system engineered from scratch in **Node.js** with **zero Git dependencies** (only `commander` for CLI parsing). It implements Git's core internals content-addressable SHA-1/zlib object storage, recursive binary trees, multi-parent commits, an optimized Myers diff engine, line-level `diff3` three-way merging with Lowest Common Ancestor (LCA) traversal, an authenticated HTTP remote sync server, and a clean, solid-styled **Electron + React** desktop client.
 
 ---
 

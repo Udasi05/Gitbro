@@ -344,4 +344,51 @@ describe('HTTP remote transport: push, pull, clone & security', () => {
       await remote.cleanup();
     }
   });
+
+  it('handles large initial-commit files and binary blobs in /api/commitdiff and /api/blob without crashing', async () => {
+    const remote = await startServerRepo();
+    try {
+      const dev = path.join(rootTemp, 'largeCommitDev');
+      fs.mkdirSync(dev);
+      assert.equal((await runCli(dev, ['init'])).status, 0);
+
+      const bigText = Array.from({ length: 10000 }, (_, i) => `entry ${i}`).join('\n');
+      fs.writeFileSync(path.join(dev, 'dataset.txt'), bigText);
+      const binaryBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x01, 0x02, 0x03]);
+      fs.writeFileSync(path.join(dev, 'image.png'), binaryBytes);
+
+      assert.equal((await runCli(dev, ['add', '.'])).status, 0);
+      assert.equal((await runCli(dev, ['commit', '-m', 'Initial large and binary'])).status, 0);
+      const c1 = getHeadSHA(path.join(dev, '.gitbro'));
+
+      assert.equal((await runCli(dev, ['remote', 'add', 'origin', remote.url])).status, 0);
+      assert.equal((await runCli(dev, ['push', 'origin', 'main'])).status, 0);
+
+      const diffResp = await fetch(`${remote.url}/api/commitdiff/${c1}`);
+      assert.equal(diffResp.status, 200);
+      const diffBody = await diffResp.json();
+      assert.equal(diffBody.files.length, 2);
+
+      const txtFile = diffBody.files.find((f) => f.path === 'dataset.txt');
+      assert.ok(txtFile);
+      assert.equal(txtFile.isNew, true);
+      assert.equal(txtFile.isTruncated, true);
+      assert.equal(txtFile.totalLines, 10000);
+      assert.equal(txtFile.hunks[0].lines.length, 2000);
+
+      const binFile = diffBody.files.find((f) => f.path === 'image.png');
+      assert.ok(binFile);
+      assert.equal(binFile.isNew, true);
+      assert.equal(binFile.isBinary, true);
+      assert.deepEqual(binFile.hunks, []);
+
+      const info = await fetch(`${remote.url}/api/info`).then((r) => r.json());
+      const binEntry = info.files.find((f) => f.path === 'image.png');
+      const blobBody = await fetch(`${remote.url}/api/blob/${binEntry.sha}`).then((r) => r.json());
+      assert.equal(blobBody.isBinary, true);
+      assert.equal(blobBody.size, binaryBytes.length);
+    } finally {
+      await remote.cleanup();
+    }
+  });
 });

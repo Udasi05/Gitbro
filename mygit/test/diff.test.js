@@ -75,4 +75,24 @@ describe('Myers diff algorithm & CLI diff', () => {
       fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
     }
   });
+
+  it('handles large pure insertions, deletions, and large modified files without OOM', () => {
+    const largeLines = Array.from({ length: 15000 }, (_, i) => `line-${i}`);
+    const ins = myersDiff([], largeLines);
+    assert.equal(ins.length, 15000);
+    assert.ok(ins.every((e) => e.type === 'insert'));
+
+    const del = myersDiff(largeLines, []);
+    assert.equal(del.length, 15000);
+    assert.ok(del.every((e) => e.type === 'delete'));
+
+    const oldLarge = Array.from({ length: 5000 }, (_, i) => `row-${i}`);
+    const newLarge = [...oldLarge];
+    newLarge[1200] = 'row-1200-edited';
+    newLarge.splice(3500, 0, 'inserted-mid-line');
+    const modEdits = myersDiff(oldLarge, newLarge);
+    assert.deepEqual(reconstructOld(modEdits), oldLarge);
+    assert.deepEqual(reconstructNew(modEdits), newLarge);
+    assert.equal(modEdits.filter((e) => e.type !== 'equal').length, 3);
+  });
 });

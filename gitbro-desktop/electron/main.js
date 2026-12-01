@@ -132,13 +132,15 @@ function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1200,
     height: 800,
+    minWidth: 960,
+    minHeight: 640,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       nodeIntegration: false,
       contextIsolation: true
     },
     titleBarStyle: 'hiddenInset',
-    backgroundColor: '#f8fafc' // slate-50 to match react
+    backgroundColor: '#f4f6f8'
   })
 
   if (isDev) {

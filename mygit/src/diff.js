@@ -12,14 +12,56 @@ export function myersDiff(oldLines, newLines) {
   const o = oldLines.length;
   const n = newLines.length;
   if (o === 0 && n === 0) return [];
-  const max = o + n;
+  if (o === 0) return newLines.map((line) => ({ type: 'insert', line }));
+  if (n === 0) return oldLines.map((line) => ({ type: 'delete', line }));
+
+  let start = 0;
+  while (start < o && start < n && oldLines[start] === newLines[start]) {
+    start++;
+  }
+  let oldEnd = o;
+  let newEnd = n;
+  while (oldEnd > start && newEnd > start && oldLines[oldEnd - 1] === newLines[newEnd - 1]) {
+    oldEnd--;
+    newEnd--;
+  }
+
+  const prefixEdits = [];
+  for (let i = 0; i < start; i++) prefixEdits.push({ type: 'equal', line: oldLines[i] });
+  const suffixEdits = [];
+  for (let i = oldEnd; i < o; i++) suffixEdits.push({ type: 'equal', line: oldLines[i] });
+
+  const midOld = oldLines.slice(start, oldEnd);
+  const midNew = newLines.slice(start, newEnd);
+  const mo = midOld.length;
+  const mn = midNew.length;
+
+  if (mo === 0 && mn === 0) return [...prefixEdits, ...suffixEdits];
+  if (mo === 0) {
+    return [
+      ...prefixEdits,
+      ...midNew.map((line) => ({ type: 'insert', line })),
+      ...suffixEdits,
+    ];
+  }
+  if (mn === 0) {
+    return [
+      ...prefixEdits,
+      ...midOld.map((line) => ({ type: 'delete', line })),
+      ...suffixEdits,
+    ];
+  }
+
+  const max = mo + mn;
+  const MAX_D = 2500;
+  const limitD = Math.min(max, MAX_D);
 
   // v[k] stores the furthest x we can reach on diagonal k
-  const v = new Array(2 * max + 1).fill(0);
+  const v = new Int32Array(2 * max + 1);
   const trace = [];
 
-  for (let d = 0; d <= max; d++) {
-    trace.push([...v]);
+  for (let d = 0; d <= limitD; d++) {
+    trace.push(v.slice(max - d, max + d + 1));
     for (let k = -d; k <= d; k += 2) {
       const idx = k + max;
       let x;
@@ -30,19 +72,26 @@ export function myersDiff(oldLines, newLines) {
       }
       let y = x - k;
       // Follow the snake (matching lines)
-      while (x < o && y < n && oldLines[x] === newLines[y]) {
+      while (x < mo && y < mn && midOld[x] === midNew[y]) {
         x++; y++;
       }
       v[idx] = x;
-      if (x >= o && y >= n) {
-        return buildEditScript(trace, oldLines, newLines, max);
+      if (x >= mo && y >= mn) {
+        return [...prefixEdits, ...buildEditScript(trace, midOld, midNew), ...suffixEdits];
       }
     }
   }
-  return buildEditScript(trace, oldLines, newLines, max);
+
+  // Fallback when edit distance exceeds MAX_D to keep memory bounded
+  return [
+    ...prefixEdits,
+    ...midOld.map((line) => ({ type: 'delete', line })),
+    ...midNew.map((line) => ({ type: 'insert', line })),
+    ...suffixEdits,
+  ];
 }
 
-function buildEditScript(trace, oldLines, newLines, offset) {
+function buildEditScript(trace, oldLines, newLines) {
   const o = oldLines.length;
   const n = newLines.length;
   const result = [];
@@ -52,16 +101,15 @@ function buildEditScript(trace, oldLines, newLines, offset) {
   for (let d = trace.length - 1; d > 0 && (x > 0 || y > 0); d--) {
     const v = trace[d];
     const k = x - y;
-    const idx = k + offset;
 
     let prevK;
-    if (k === -d || (k !== d && v[idx - 1] < v[idx + 1])) {
+    if (k === -d || (k !== d && v[k - 1 + d] < v[k + 1 + d])) {
       prevK = k + 1;
     } else {
       prevK = k - 1;
     }
 
-    const prevX = v[prevK + offset];
+    const prevX = v[prevK + d];
     const prevY = prevX - prevK;
 
     // Walk back along the snake

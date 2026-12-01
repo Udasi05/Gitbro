@@ -8,7 +8,7 @@
   }
 
   body {
-    @apply bg-slate-100 text-slate-900 antialiased overflow-hidden select-none;
+    @apply bg-[#f4f6f8] text-slate-900 antialiased overflow-hidden select-none;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 
@@ -17,35 +17,53 @@
   }
 
   button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
-    @apply ring-2 ring-indigo-500 ring-offset-2;
+    @apply ring-2 ring-blue-600 ring-offset-1;
   }
 }
 
 @layer components {
   .app-shell {
-    background:
-      radial-gradient(circle at 80% -10%, rgba(129, 140, 248, 0.16), transparent 30rem),
-      #f8fafc;
+    background-color: #f4f6f8;
   }
 
   .surface {
-    @apply bg-white border border-slate-200/80 shadow-sm;
+    @apply bg-white border border-slate-200;
   }
 
-  .action-button {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-bold transition-all duration-150 disabled:pointer-events-none disabled:opacity-50;
+  .input-field {
+    @apply w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-100;
   }
 
-  .action-button-secondary {
-    @apply action-button border border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-950;
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50;
   }
 
-  .action-button-primary {
-    @apply action-button border border-indigo-600 bg-indigo-600 text-white shadow-sm shadow-indigo-200 hover:bg-indigo-500 hover:shadow-md;
+  .btn-primary {
+    @apply btn bg-blue-600 text-white border border-blue-600 hover:bg-blue-700;
+  }
+
+  .btn-secondary {
+    @apply btn bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 hover:text-slate-900;
+  }
+
+  .btn-subtle {
+    @apply btn bg-transparent text-slate-600 border border-transparent hover:bg-slate-100 hover:text-slate-900;
+  }
+
+  .btn-success {
+    @apply btn bg-emerald-600 text-white border border-emerald-600 hover:bg-emerald-700;
+  }
+
+  .btn-danger {
+    @apply btn bg-red-600 text-white border border-red-600 hover:bg-red-700;
+  }
+
+  .btn-danger-outline {
+    @apply btn bg-red-50 text-red-700 border border-red-200 hover:bg-red-100;
   }
 }
 
-/* Custom Webkit scrollbar for light theme */
+/* Custom Webkit scrollbar for solid light theme */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -62,6 +80,6 @@
 }
 
 ::selection {
-  background: #c7d2fe;
-  color: #312e81;
+  background: #dbeafe;
+  color: #1e3a8a;
 }

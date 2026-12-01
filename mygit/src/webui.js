@@ -101,12 +101,31 @@ function flattenTree(treeSHA, gitRoot) {
   }));
 }
 
-function getBlobContent(sha, gitRoot) {
+const MAX_DIFF_BYTES = 1024 * 1024; // 1 MB per blob for line diffing
+const MAX_BLOB_PREVIEW_BYTES = 2 * 1024 * 1024; // 2 MB per blob for file viewer
+const MAX_DIFF_PREVIEW_LINES = 2000;
+
+function isBinaryBuffer(buf) {
+  const sampleLen = Math.min(buf.length, 8000);
+  return buf.subarray(0, sampleLen).includes(0);
+}
+
+function readBlobInfo(sha, gitRoot) {
   try {
-    return readObject(sha, gitRoot).content.toString('utf8');
+    const { content } = readObject(sha, gitRoot);
+    return {
+      buffer: content,
+      size: content.length,
+      isBinary: isBinaryBuffer(content),
+    };
   } catch {
     return null;
   }
+}
+
+function getBlobContent(sha, gitRoot) {
+  const info = readBlobInfo(sha, gitRoot);
+  return info ? info.buffer.toString('utf8') : null;
 }
 
 function diffLines(oldLines, newLines) {
@@ -114,6 +133,19 @@ function diffLines(oldLines, newLines) {
     t: edit.type === 'equal' ? 'eq' : edit.type === 'insert' ? 'add' : 'del',
     l: edit.line,
   }));
+}
+
+function buildSingleSideHunk(lines, editType) {
+  const totalLines = lines.length;
+  const isTruncated = totalLines > MAX_DIFF_PREVIEW_LINES;
+  const preview = isTruncated ? lines.slice(0, MAX_DIFF_PREVIEW_LINES) : lines;
+  return {
+    isTruncated,
+    totalLines,
+    hunks: preview.length
+      ? [{ oldStart: 1, newStart: 1, lines: preview.map((l) => ({ t: editType, l })) }]
+      : [],
+  };
 }
 
 function getCommitDiff(commitSHA, gitRoot) {
@@ -139,8 +171,93 @@ function getCommitDiff(commitSHA, gitRoot) {
     allPaths.forEach((filepath) => {
       const newEntry = files.find((file) => file.path === filepath);
       const oldSHA = parentFiles[filepath];
-      const newContent = newEntry ? getBlobContent(newEntry.sha, gitRoot) || '' : '';
-      const oldContent = oldSHA ? getBlobContent(oldSHA, gitRoot) || '' : '';
+      if (oldSHA && newEntry && oldSHA === newEntry.sha) return;
+
+      const newInfo = newEntry ? readBlobInfo(newEntry.sha, gitRoot) : null;
+      const oldInfo = oldSHA ? readBlobInfo(oldSHA, gitRoot) : null;
+
+      if (newInfo?.isBinary || oldInfo?.isBinary) {
+        out.push({
+          path: filepath,
+          isNew: !oldSHA,
+          isDeleted: !newEntry,
+          isBinary: true,
+          size: newInfo?.size ?? oldInfo?.size ?? 0,
+          hunks: [],
+        });
+        return;
+      }
+
+      if (!oldSHA) {
+        if (!newInfo || newInfo.size === 0) return;
+        if (newInfo.size > MAX_DIFF_BYTES) {
+          out.push({
+            path: filepath,
+            isNew: true,
+            isDeleted: false,
+            isLarge: true,
+            size: newInfo.size,
+            hunks: [],
+          });
+          return;
+        }
+        const { hunks, isTruncated, totalLines } = buildSingleSideHunk(
+          newInfo.buffer.toString('utf8').split('\n'),
+          'add',
+        );
+        out.push({
+          path: filepath,
+          isNew: true,
+          isDeleted: false,
+          isTruncated,
+          totalLines,
+          hunks,
+        });
+        return;
+      }
+
+      if (!newEntry) {
+        if (!oldInfo || oldInfo.size === 0) return;
+        if (oldInfo.size > MAX_DIFF_BYTES) {
+          out.push({
+            path: filepath,
+            isNew: false,
+            isDeleted: true,
+            isLarge: true,
+            size: oldInfo.size,
+            hunks: [],
+          });
+          return;
+        }
+        const { hunks, isTruncated, totalLines } = buildSingleSideHunk(
+          oldInfo.buffer.toString('utf8').split('\n'),
+          'del',
+        );
+        out.push({
+          path: filepath,
+          isNew: false,
+          isDeleted: true,
+          isTruncated,
+          totalLines,
+          hunks,
+        });
+        return;
+      }
+
+      if ((oldInfo?.size || 0) > MAX_DIFF_BYTES || (newInfo?.size || 0) > MAX_DIFF_BYTES) {
+        out.push({
+          path: filepath,
+          isNew: false,
+          isDeleted: false,
+          isLarge: true,
+          size: newInfo?.size ?? oldInfo?.size ?? 0,
+          hunks: [],
+        });
+        return;
+      }
+
+      const oldContent = oldInfo ? oldInfo.buffer.toString('utf8') : '';
+      const newContent = newInfo ? newInfo.buffer.toString('utf8') : '';
       if (newContent === oldContent) return;
 
       const edits = diffLines(oldContent.split('\n'), newContent.split('\n'));
@@ -148,11 +265,18 @@ function getCommitDiff(commitSHA, gitRoot) {
       let hunk = null;
       let oi = 1;
       let ni = 1;
+      let emittedLines = 0;
+      let isTruncated = false;
 
       for (const edit of edits) {
         if (edit.t !== 'eq') {
+          if (emittedLines >= MAX_DIFF_PREVIEW_LINES) {
+            isTruncated = true;
+            break;
+          }
           if (!hunk) hunk = { oldStart: oi, newStart: ni, lines: [] };
           hunk.lines.push(edit);
+          emittedLines++;
         } else if (hunk) {
           hunks.push(hunk);
           hunk = null;
@@ -161,7 +285,14 @@ function getCommitDiff(commitSHA, gitRoot) {
         if (edit.t !== 'del') ni++;
       }
       if (hunk) hunks.push(hunk);
-      out.push({ path: filepath, isNew: !oldSHA, isDeleted: !newEntry, hunks });
+      out.push({
+        path: filepath,
+        isNew: false,
+        isDeleted: false,
+        isTruncated,
+        totalLines: isTruncated ? edits.filter((e) => e.t !== 'eq').length : undefined,
+        hunks,
+      });
     });
   } catch {}
   return out;
@@ -192,7 +323,9 @@ function getFileSnapshotAtCommit(commitSHA, filePath, gitRoot) {
     if (!commit.headers.tree) return null;
     const entry = flattenTree(commit.headers.tree, gitRoot).find((item) => item.path === filePath);
     if (!entry) return null;
-    return { sha: entry.sha, content: getBlobContent(entry.sha, gitRoot) || '' };
+    const info = readBlobInfo(entry.sha, gitRoot);
+    if (!info || info.isBinary || info.size > MAX_DIFF_BYTES) return null;
+    return { sha: entry.sha, content: info.buffer.toString('utf8') };
   } catch {
     return null;
   }
@@ -493,10 +626,20 @@ export function createWebuiServer(gitRoot, options = {}) {
     if (url.startsWith('/api/blob/')) {
       const sha = url.slice('/api/blob/'.length);
       try {
-        const content = getBlobContent(sha, gitRoot);
-        if (content === null) throw new Error('File content is missing from the object database.');
+        const info = readBlobInfo(sha, gitRoot);
+        if (!info) throw new Error('File content is missing from the object database.');
+        if (info.isBinary) {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ content: '', isBinary: true, isLarge: false, size: info.size }));
+          return;
+        }
+        if (info.size > MAX_BLOB_PREVIEW_BYTES) {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ content: '', isBinary: false, isLarge: true, size: info.size }));
+          return;
+        }
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ content }));
+        res.end(JSON.stringify({ content: info.buffer.toString('utf8'), isBinary: false, isLarge: false, size: info.size }));
       } catch (error) {
         res.writeHead(404, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ error: `Could not load file content: ${error.message}` }));
@@ -506,10 +649,15 @@ export function createWebuiServer(gitRoot, options = {}) {
 
     if (url.startsWith('/api/commitdiff/')) {
       const sha = url.slice('/api/commitdiff/'.length);
-      readObject(sha, gitRoot);
-      const diff = getCommitDiff(sha, gitRoot);
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ files: diff }));
+      try {
+        readObject(sha, gitRoot);
+        const diff = getCommitDiff(sha, gitRoot);
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ files: diff }));
+      } catch (error) {
+        res.writeHead(404, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: `Could not load commit diff: ${error.message}` }));
+      }
       return;
     }
 

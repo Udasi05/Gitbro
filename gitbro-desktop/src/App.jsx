@@ -639,7 +639,7 @@ export default function App() {
       icon: <Plus size={14} />,
       label: 'Changes',
       count: statusSummary.total,
-      badgeTone: statusSummary.conflicts > 0 ? 'red' : statusSummary.total > 0 ? 'amber' : 'neutral',
+      badgeTone: statusSummary.conflicts > 0 ? 'red' : statusSummary.total > 0 ? 'dark' : 'neutral',
     },
     {
       id: 'code',
@@ -656,7 +656,7 @@ export default function App() {
   ]
 
   return (
-    <div className={`app-shell flex h-screen w-full flex-col text-slate-900 ${isMac ? 'pt-7' : 'pt-0'}`}>
+    <div className={`app-shell flex h-screen w-full flex-col text-neutral-900 ${isMac ? 'pt-7' : 'pt-0'}`}>
       <div
         className="pointer-events-none fixed left-0 top-0 z-50 h-4 w-full"
         style={{ WebkitAppRegion: 'drag' }}
@@ -679,26 +679,26 @@ export default function App() {
         />
 
         <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
-          <header className="shrink-0 border-b border-slate-200 bg-white">
+          <header className="shrink-0 border-b border-neutral-200 bg-white">
             <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-3.5">
               <div className="flex min-w-0 items-center gap-3">
-                <h1 className="truncate text-lg font-bold tracking-tight text-slate-900">
+                <h1 className="truncate text-lg font-bold tracking-tight text-neutral-950">
                   {state.repoName || 'Repository'}
                 </h1>
-                <span className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-xs font-medium text-slate-700">
-                  <GitBranch size={12} className="text-blue-600" />
+                <span className="inline-flex items-center gap-1 rounded border border-neutral-200 bg-neutral-50 px-2 py-0.5 font-mono text-xs font-medium text-neutral-800">
+                  <GitBranch size={12} className="text-neutral-700" />
                   {state.head || 'HEAD'}
                 </span>
                 {statusSummary.conflicts > 0 ? (
-                  <span className="rounded border border-red-200 bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-700">
+                  <span className="rounded border border-red-200 bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-800">
                     {statusSummary.conflicts} {statusSummary.conflicts === 1 ? 'conflict' : 'conflicts'}
                   </span>
                 ) : statusSummary.total > 0 ? (
-                  <span className="rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                  <span className="rounded border border-neutral-300 bg-neutral-100 px-2 py-0.5 text-[11px] font-semibold text-neutral-900">
                     {statusSummary.total} pending {statusSummary.total === 1 ? 'change' : 'changes'}
                   </span>
                 ) : (
-                  <span className="rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+                  <span className="rounded border border-green-200 bg-green-50 px-2 py-0.5 text-[11px] font-semibold text-green-800">
                     Clean
                   </span>
                 )}
@@ -726,17 +726,17 @@ export default function App() {
               </div>
             </div>
 
-            <nav aria-label="Workspace views" className="flex gap-1 border-t border-slate-100 px-6">
+            <nav aria-label="Workspace views" className="flex gap-1 border-t border-neutral-100 px-6">
               {tabs.map((tab) => {
                 const isActive = activeTab === tab.id
                 const badgeClass =
                   tab.badgeTone === 'red'
-                    ? 'bg-red-100 text-red-700'
-                    : tab.badgeTone === 'amber'
-                      ? 'bg-amber-100 text-amber-800'
+                    ? 'bg-red-100 text-red-800'
+                    : tab.badgeTone === 'dark'
+                      ? 'bg-neutral-900 text-white'
                       : isActive
-                        ? 'bg-blue-100 text-blue-700'
-                        : 'bg-slate-100 text-slate-600'
+                        ? 'bg-neutral-900 text-white'
+                        : 'bg-neutral-100 text-neutral-700'
 
                 return (
                   <button
@@ -745,8 +745,8 @@ export default function App() {
                     onClick={() => setActiveTab(tab.id)}
                     className={`relative top-[1px] flex items-center gap-2 border-b-2 px-3.5 py-2.5 text-xs font-semibold transition-colors ${
                       isActive
-                        ? 'border-blue-600 text-blue-700'
-                        : 'border-transparent text-slate-600 hover:border-slate-300 hover:text-slate-900'
+                        ? 'border-neutral-900 text-neutral-950'
+                        : 'border-transparent text-neutral-600 hover:border-neutral-300 hover:text-neutral-950'
                     }`}
                   >
                     {tab.icon}

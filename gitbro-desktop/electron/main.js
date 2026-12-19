@@ -140,7 +140,7 @@ function createWindow() {
       contextIsolation: true
     },
     titleBarStyle: 'hiddenInset',
-    backgroundColor: '#f4f6f8'
+    backgroundColor: '#f5f5f5'
   })
 
   if (isDev) {

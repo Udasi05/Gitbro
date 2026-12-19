@@ -6,8 +6,8 @@ function FileRowPath({ filePath }) {
   const { dir, name } = splitFilePath(filePath)
   return (
     <span className="truncate font-mono text-xs">
-      {dir && <span className="text-slate-500">{dir}</span>}
-      <span className="font-semibold text-slate-900">{name}</span>
+      {dir && <span className="text-neutral-500">{dir}</span>}
+      <span className="font-semibold text-neutral-950">{name}</span>
     </span>
   )
 }
@@ -83,7 +83,7 @@ export default function ChangesView({
   if (!status) {
     return (
       <div className="mx-auto max-w-5xl">
-        <div className="surface rounded-lg p-10 text-center text-sm text-slate-500">
+        <div className="surface rounded-lg p-10 text-center text-sm text-neutral-500">
           Loading working tree status...
         </div>
       </div>
@@ -94,11 +94,11 @@ export default function ChangesView({
     return (
       <div className="mx-auto max-w-5xl">
         <div className="surface rounded-lg p-10 text-center">
-          <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 text-emerald-700">
+          <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full border border-green-200 bg-green-50 text-green-700">
             <CheckCircle2 size={20} />
           </div>
-          <h2 className="text-base font-bold text-slate-900">Working tree is clean</h2>
-          <p className="mt-1 text-xs text-slate-500">
+          <h2 className="text-base font-bold text-neutral-950">Working tree is clean</h2>
+          <p className="mt-1 text-xs text-neutral-500">
             No modified, staged, or untracked files in this repository.
           </p>
         </div>
@@ -110,8 +110,8 @@ export default function ChangesView({
     <div className="mx-auto max-w-5xl pb-8">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-base font-bold text-slate-900">Working Tree Changes</h2>
-          <p className="text-xs text-slate-500">
+          <h2 className="text-base font-bold text-neutral-950">Working Tree Changes</h2>
+          <p className="text-xs text-neutral-500">
             {staged.length} staged, {unstaged.length} modified, {untracked.length} untracked
             {conflicts.length > 0 ? `, ${conflicts.length} conflicted` : ''}
           </p>
@@ -141,11 +141,11 @@ export default function ChangesView({
                   Resolve before committing
                 </span>
               </div>
-              <div className="divide-y divide-slate-200">
+              <div className="divide-y divide-neutral-200">
                 {conflicts.map((f) => (
                   <div key={f.file} className="flex items-center justify-between gap-3 px-4 py-2.5">
                     <div className="flex min-w-0 items-center gap-2.5">
-                      <span className="shrink-0 rounded border border-red-200 bg-red-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-red-700">
+                      <span className="shrink-0 rounded border border-red-200 bg-red-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-red-800">
                         Conflict
                       </span>
                       <FileRowPath filePath={f.file} />
@@ -165,19 +165,19 @@ export default function ChangesView({
 
           {staged.length > 0 && (
             <section className="surface overflow-hidden rounded-lg">
-              <div className="flex items-center justify-between border-b border-slate-200 bg-emerald-50 px-4 py-2.5">
-                <span className="text-xs font-bold uppercase tracking-wider text-emerald-800">
+              <div className="flex items-center justify-between border-b border-neutral-200 bg-green-50 px-4 py-2.5">
+                <span className="text-xs font-bold uppercase tracking-wider text-green-900">
                   Staged Changes
                 </span>
-                <span className="rounded bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+                <span className="rounded bg-green-100 px-2 py-0.5 text-[11px] font-semibold text-green-900">
                   {staged.length}
                 </span>
               </div>
-              <div className="divide-y divide-slate-200">
+              <div className="divide-y divide-neutral-200">
                 {staged.map((f) => (
                   <div key={f.file} className="flex items-center justify-between gap-3 px-4 py-2.5">
                     <div className="flex min-w-0 items-center gap-2.5">
-                      <span className="w-16 shrink-0 rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-center font-mono text-[10px] font-semibold uppercase text-emerald-700">
+                      <span className="w-16 shrink-0 rounded border border-green-200 bg-green-50 px-1.5 py-0.5 text-center font-mono text-[10px] font-semibold uppercase text-green-800">
                         {f.type === 'new file' ? 'added' : f.type}
                       </span>
                       <FileRowPath filePath={f.file} />
@@ -190,19 +190,19 @@ export default function ChangesView({
 
           {unstaged.length > 0 && (
             <section className="surface overflow-hidden rounded-lg">
-              <div className="flex items-center justify-between border-b border-slate-200 bg-amber-50 px-4 py-2.5">
-                <span className="text-xs font-bold uppercase tracking-wider text-amber-800">
+              <div className="flex items-center justify-between border-b border-neutral-200 bg-neutral-100 px-4 py-2.5">
+                <span className="text-xs font-bold uppercase tracking-wider text-neutral-900">
                   Modified (Not Staged)
                 </span>
-                <span className="rounded bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                <span className="rounded bg-neutral-200 px-2 py-0.5 text-[11px] font-semibold text-neutral-900">
                   {unstaged.length}
                 </span>
               </div>
-              <div className="divide-y divide-slate-200">
+              <div className="divide-y divide-neutral-200">
                 {unstaged.map((f) => (
-                  <div key={f.file} className="flex items-center justify-between gap-3 px-4 py-2.5 hover:bg-slate-50">
+                  <div key={f.file} className="flex items-center justify-between gap-3 px-4 py-2.5 hover:bg-neutral-50">
                     <div className="flex min-w-0 items-center gap-2.5">
-                      <span className="w-16 shrink-0 rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-center font-mono text-[10px] font-semibold uppercase text-amber-700">
+                      <span className="w-16 shrink-0 rounded border border-neutral-300 bg-white px-1.5 py-0.5 text-center font-mono text-[10px] font-semibold uppercase text-neutral-800">
                         {f.type}
                       </span>
                       <FileRowPath filePath={f.file} />
@@ -222,19 +222,19 @@ export default function ChangesView({
 
           {untracked.length > 0 && (
             <section className="surface overflow-hidden rounded-lg">
-              <div className="flex items-center justify-between border-b border-slate-200 bg-slate-100 px-4 py-2.5">
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-700">
+              <div className="flex items-center justify-between border-b border-neutral-200 bg-neutral-50 px-4 py-2.5">
+                <span className="text-xs font-bold uppercase tracking-wider text-neutral-700">
                   Untracked Files
                 </span>
-                <span className="rounded bg-slate-200 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+                <span className="rounded bg-neutral-200 px-2 py-0.5 text-[11px] font-semibold text-neutral-700">
                   {untracked.length}
                 </span>
               </div>
-              <div className="divide-y divide-slate-200">
+              <div className="divide-y divide-neutral-200">
                 {untracked.map((file) => (
-                  <div key={file} className="flex items-center justify-between gap-3 px-4 py-2.5 hover:bg-slate-50">
+                  <div key={file} className="flex items-center justify-between gap-3 px-4 py-2.5 hover:bg-neutral-50">
                     <div className="flex min-w-0 items-center gap-2.5">
-                      <span className="w-16 shrink-0 rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-center font-mono text-[10px] font-semibold uppercase text-slate-600">
+                      <span className="w-16 shrink-0 rounded border border-neutral-200 bg-neutral-100 px-1.5 py-0.5 text-center font-mono text-[10px] font-semibold uppercase text-neutral-600">
                         new
                       </span>
                       <FileRowPath filePath={file} />
@@ -255,18 +255,18 @@ export default function ChangesView({
 
         {/* Right: Sticky Commit Panel */}
         <aside className="surface sticky top-0 rounded-lg p-4">
-          <div className="flex items-center gap-2 border-b border-slate-200 pb-3">
-            <GitCommit size={16} className="text-blue-600" />
-            <h3 className="text-sm font-bold text-slate-900">Commit Changes</h3>
+          <div className="flex items-center gap-2 border-b border-neutral-200 pb-3">
+            <GitCommit size={16} className="text-neutral-900" />
+            <h3 className="text-sm font-bold text-neutral-950">Commit Changes</h3>
           </div>
 
           <div className="mt-3 space-y-3">
             <div>
               <div className="mb-1.5 flex items-center justify-between">
-                <label htmlFor="commit-message-input" className="text-xs font-semibold text-slate-700">
+                <label htmlFor="commit-message-input" className="text-xs font-semibold text-neutral-700">
                   Commit message
                 </label>
-                <span className="text-[11px] text-slate-400">Ctrl+Enter to commit</span>
+                <span className="text-[11px] text-neutral-400">Ctrl+Enter to commit</span>
               </div>
               <textarea
                 id="commit-message-input"
@@ -286,12 +286,12 @@ export default function ChangesView({
             </div>
 
             {hasUnstagedOrUntracked && (
-              <label className="flex cursor-pointer items-start gap-2 rounded-md border border-slate-200 bg-slate-50 p-2.5 text-xs text-slate-700">
+              <label className="flex cursor-pointer items-start gap-2 rounded-md border border-neutral-200 bg-neutral-50 p-2.5 text-xs text-neutral-700">
                 <input
                   type="checkbox"
                   checked={willStageAll}
                   onChange={(e) => setStageMode(e.target.checked ? 'always' : 'stagedOnly')}
-                  className="mt-0.5 h-3.5 w-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-600"
+                  className="mt-0.5 h-3.5 w-3.5 rounded border-neutral-300 accent-neutral-900 focus:ring-neutral-900"
                 />
                 <span>
                   Include all unstaged & untracked changes ({unstaged.length + untracked.length})
@@ -299,13 +299,13 @@ export default function ChangesView({
               </label>
             )}
 
-            <div className="rounded-md border border-slate-200 bg-slate-50 p-3">
-              <div className="mb-2 flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+            <div className="rounded-md border border-neutral-200 bg-neutral-50 p-3">
+              <div className="mb-2 flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
                 <span>Files in commit</span>
                 <span>{filesIncludedInCommit.length}</span>
               </div>
               {filesIncludedInCommit.length === 0 ? (
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-neutral-500">
                   No staged files selected. Stage a file or check the option above to include all changes.
                 </p>
               ) : (
@@ -313,13 +313,13 @@ export default function ChangesView({
                   {filesIncludedInCommit.map((item) => (
                     <div
                       key={`${item.badge}-${item.path}`}
-                      className="flex items-center justify-between gap-2 rounded border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                      className="flex items-center justify-between gap-2 rounded border border-neutral-200 bg-white px-2.5 py-1.5 text-xs"
                     >
                       <span className="flex min-w-0 items-center gap-1.5">
-                        <FileText size={12} className="shrink-0 text-slate-400" />
-                        <span className="truncate font-mono text-slate-700">{item.path}</span>
+                        <FileText size={12} className="shrink-0 text-neutral-400" />
+                        <span className="truncate font-mono text-neutral-800">{item.path}</span>
                       </span>
-                      <span className="shrink-0 font-mono text-[10px] font-semibold uppercase text-slate-500">
+                      <span className="shrink-0 font-mono text-[10px] font-semibold uppercase text-neutral-500">
                         {item.badge}
                       </span>
                     </div>
@@ -329,7 +329,7 @@ export default function ChangesView({
             </div>
 
             {conflicts.length > 0 && (
-              <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+              <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800">
                 Resolve all merge conflicts before creating a commit.
               </div>
             )}

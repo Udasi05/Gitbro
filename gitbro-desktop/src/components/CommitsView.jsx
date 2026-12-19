@@ -3,14 +3,14 @@ import { AlignLeft, ArrowLeft, Columns, Copy, GitCommit, Search, X } from 'lucid
 import { formatByteSize, formatCommitDate, summarizeHunk } from '../utils/gitHelpers'
 
 const BRANCH_COLORS = [
-  '#2563eb', // blue-600
-  '#059669', // emerald-600
-  '#d97706', // amber-600
-  '#dc2626', // red-600
-  '#7c3aed', // violet-600
-  '#0891b2', // cyan-600
-  '#4f46e5', // indigo-600
-  '#be185d', // pink-700
+  '#171717', // neutral-900
+  '#525252', // neutral-600
+  '#15803d', // green-700
+  '#b91c1c', // red-700
+  '#737373', // neutral-500
+  '#262626', // neutral-800
+  '#166534', // green-800
+  '#991b1b', // red-800
 ]
 
 export default function CommitsView({
@@ -132,35 +132,35 @@ export default function CommitsView({
                 <ArrowLeft size={13} />
                 Back to Commits
               </button>
-              <h2 className="text-lg font-bold text-slate-900 break-words">
+              <h2 className="break-words text-lg font-bold text-neutral-950">
                 {activeCommitDiff.message}
               </h2>
-              <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
-                <span className="font-semibold text-slate-800">{activeCommitDiff.author || 'Unknown'}</span>
-                <span className="text-slate-300">|</span>
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-neutral-600">
+                <span className="font-semibold text-neutral-900">{activeCommitDiff.author || 'Unknown'}</span>
+                <span className="text-neutral-300">|</span>
                 <span>{formatCommitDate(activeCommitDiff.date)}</span>
-                <span className="text-slate-300">|</span>
+                <span className="text-neutral-300">|</span>
                 <button
                   type="button"
                   onClick={() => onCopyText(activeCommitDiff.sha, 'Commit SHA')}
                   title="Copy full commit SHA"
-                  className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[11px] font-medium text-slate-700 hover:border-slate-300 hover:bg-slate-100"
+                  className="inline-flex items-center gap-1 rounded border border-neutral-200 bg-neutral-50 px-2 py-0.5 font-mono text-[11px] font-medium text-neutral-800 hover:border-neutral-300 hover:bg-neutral-100"
                 >
                   <span>{activeCommitDiff.sha.slice(0, 10)}</span>
-                  <Copy size={11} className="text-slate-400" />
+                  <Copy size={11} className="text-neutral-400" />
                 </button>
               </div>
             </div>
 
-            <div className="flex flex-col items-end gap-2 shrink-0">
-              <div className="flex items-center rounded-md border border-slate-300 bg-slate-50 p-0.5">
+            <div className="flex shrink-0 flex-col items-end gap-2">
+              <div className="flex items-center rounded-md border border-neutral-300 bg-neutral-50 p-0.5">
                 <button
                   type="button"
                   onClick={() => setDiffMode('split')}
                   className={`inline-flex items-center gap-1 rounded px-2.5 py-1 text-xs font-semibold transition-colors ${
                     diffMode === 'split'
-                      ? 'bg-white text-slate-900 shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-neutral-900 text-white'
+                      : 'text-neutral-600 hover:text-neutral-950'
                   }`}
                 >
                   <Columns size={12} />
@@ -171,8 +171,8 @@ export default function CommitsView({
                   onClick={() => setDiffMode('unified')}
                   className={`inline-flex items-center gap-1 rounded px-2.5 py-1 text-xs font-semibold transition-colors ${
                     diffMode === 'unified'
-                      ? 'bg-white text-slate-900 shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-neutral-900 text-white'
+                      : 'text-neutral-600 hover:text-neutral-950'
                   }`}
                 >
                   <AlignLeft size={12} />
@@ -180,13 +180,13 @@ export default function CommitsView({
                 </button>
               </div>
               <div className="flex items-center gap-2 text-xs font-medium">
-                <span className="text-slate-600">
+                <span className="text-neutral-600">
                   {diffFiles.length} {diffFiles.length === 1 ? 'file' : 'files'} changed
                 </span>
-                <span className="rounded bg-emerald-50 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-emerald-700">
+                <span className="rounded bg-green-50 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-green-800">
                   +{totals.additions}
                 </span>
-                <span className="rounded bg-red-50 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-red-700">
+                <span className="rounded bg-red-50 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-red-800">
                   -{totals.deletions}
                 </span>
               </div>
@@ -195,7 +195,7 @@ export default function CommitsView({
         </div>
 
         {diffFiles.length === 0 ? (
-          <div className="surface rounded-lg p-8 text-center text-sm text-slate-500">
+          <div className="surface rounded-lg p-8 text-center text-sm text-neutral-500">
             No file changes detected in this commit.
           </div>
         ) : (
@@ -213,38 +213,38 @@ export default function CommitsView({
 
               return (
                 <div key={`${dfile.path}-${idx}`} className="surface overflow-hidden rounded-lg">
-                  <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-4 py-2.5">
+                  <div className="flex items-center justify-between gap-3 border-b border-neutral-200 bg-neutral-50 px-4 py-2.5">
                     <div className="flex min-w-0 items-center gap-2">
-                      <span className="truncate font-mono text-xs font-semibold text-slate-800">
+                      <span className="truncate font-mono text-xs font-semibold text-neutral-900">
                         {dfile.path}
                       </span>
                       {dfile.isNew && (
-                        <span className="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-emerald-700">
+                        <span className="rounded border border-green-200 bg-green-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-green-800">
                           New
                         </span>
                       )}
                       {dfile.isDeleted && (
-                        <span className="rounded border border-red-200 bg-red-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-red-700">
+                        <span className="rounded border border-red-200 bg-red-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-red-800">
                           Deleted
                         </span>
                       )}
                       {dfile.isBinary && (
-                        <span className="rounded border border-slate-300 bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-slate-700">
+                        <span className="rounded border border-neutral-300 bg-neutral-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-neutral-700">
                           Binary
                         </span>
                       )}
                       {dfile.isLarge && (
-                        <span className="rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-amber-800">
+                        <span className="rounded border border-neutral-300 bg-neutral-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-neutral-800">
                           Large File
                         </span>
                       )}
                     </div>
                     <div className="flex shrink-0 items-center gap-2 font-mono text-[11px] font-semibold">
                       {dfile.isBinary || dfile.isLarge ? (
-                        <span className="text-slate-500">{formatByteSize(dfile.size)}</span>
+                        <span className="text-neutral-500">{formatByteSize(dfile.size)}</span>
                       ) : (
                         <>
-                          <span className="text-emerald-700">+{fileTotals.additions}</span>
+                          <span className="text-green-700">+{fileTotals.additions}</span>
                           <span className="text-red-700">-{fileTotals.deletions}</span>
                         </>
                       )}
@@ -253,15 +253,15 @@ export default function CommitsView({
 
                   <div className="overflow-x-auto bg-white font-mono text-xs leading-relaxed select-text">
                     {dfile.isBinary ? (
-                      <div className="p-4 font-sans text-xs text-slate-600">
+                      <div className="p-4 font-sans text-xs text-neutral-600">
                         Binary file not shown in text diff ({formatByteSize(dfile.size)}).
                       </div>
                     ) : dfile.isLarge ? (
-                      <div className="p-4 font-sans text-xs text-slate-600">
+                      <div className="p-4 font-sans text-xs text-neutral-600">
                         File is too large for inline diff preview ({formatByteSize(dfile.size)}).
                       </div>
                     ) : (!dfile.hunks || dfile.hunks.length === 0) ? (
-                      <div className="p-4 font-sans text-xs text-slate-500">No visible diff hunks.</div>
+                      <div className="p-4 font-sans text-xs text-neutral-500">No visible diff hunks.</div>
                     ) : null}
 
                     {dfile.hunks?.map((hunk, hi) => {
@@ -269,8 +269,8 @@ export default function CommitsView({
                       const newCount = hunk.lines.filter((l) => l.t !== 'del').length
 
                       return (
-                        <div key={hi} className="border-t border-slate-200 first:border-t-0">
-                          <div className="border-b border-slate-200 bg-slate-100 px-4 py-1 text-[11px] font-semibold text-slate-600 select-none">
+                        <div key={hi} className="border-t border-neutral-200 first:border-t-0">
+                          <div className="border-b border-neutral-200 bg-neutral-100 px-4 py-1 text-[11px] font-semibold text-neutral-600 select-none">
                             @@ -{hunk.oldStart},{oldCount} +{hunk.newStart},{newCount} @@
                           </div>
 
@@ -283,15 +283,15 @@ export default function CommitsView({
                                   const isAdd = line.t === 'add'
                                   const isDel = line.t === 'del'
                                   const rowClass = isAdd
-                                    ? 'bg-emerald-50 text-emerald-950'
+                                    ? 'bg-green-50 text-green-950'
                                     : isDel
                                       ? 'bg-red-50 text-red-950'
-                                      : 'bg-white text-slate-700'
+                                      : 'bg-white text-neutral-800'
                                   const gutterClass = isAdd
-                                    ? 'bg-emerald-100/70 text-emerald-800'
+                                    ? 'bg-green-100 text-green-800'
                                     : isDel
-                                      ? 'bg-red-100/70 text-red-800'
-                                      : 'bg-slate-50 text-slate-400'
+                                      ? 'bg-red-100 text-red-800'
+                                      : 'bg-neutral-50 text-neutral-400'
                                   const oldNum = isAdd ? '' : oldLine
                                   const newNum = isDel ? '' : newLine
                                   const oldText = isAdd ? '' : line.l
@@ -302,13 +302,13 @@ export default function CommitsView({
 
                                   return (
                                     <React.Fragment key={li}>
-                                      <div className={`border-r border-slate-200 px-2 py-0.5 text-right select-none ${gutterClass}`}>
+                                      <div className={`border-r border-neutral-200 px-2 py-0.5 text-right select-none ${gutterClass}`}>
                                         {oldNum}
                                       </div>
-                                      <div className={`border-r border-slate-200 px-3 py-0.5 whitespace-pre-wrap break-words ${rowClass}`}>
+                                      <div className={`border-r border-neutral-200 px-3 py-0.5 whitespace-pre-wrap break-words ${rowClass}`}>
                                         {oldText || ' '}
                                       </div>
-                                      <div className={`border-r border-slate-200 px-2 py-0.5 text-right select-none ${gutterClass}`}>
+                                      <div className={`border-r border-neutral-200 px-2 py-0.5 text-right select-none ${gutterClass}`}>
                                         {newNum}
                                       </div>
                                       <div className={`px-3 py-0.5 whitespace-pre-wrap break-words ${rowClass}`}>
@@ -328,15 +328,15 @@ export default function CommitsView({
                                   const isAdd = line.t === 'add'
                                   const isDel = line.t === 'del'
                                   const rowClass = isAdd
-                                    ? 'bg-emerald-50 text-emerald-950'
+                                    ? 'bg-green-50 text-green-950'
                                     : isDel
                                       ? 'bg-red-50 text-red-950'
-                                      : 'bg-white text-slate-700'
+                                      : 'bg-white text-neutral-800'
                                   const gutterClass = isAdd
-                                    ? 'bg-emerald-100/70 text-emerald-800'
+                                    ? 'bg-green-100 text-green-800'
                                     : isDel
-                                      ? 'bg-red-100/70 text-red-800'
-                                      : 'bg-slate-50 text-slate-400'
+                                      ? 'bg-red-100 text-red-800'
+                                      : 'bg-neutral-50 text-neutral-400'
                                   const oldNum = isAdd ? '' : oldLine
                                   const newNum = isDel ? '' : newLine
                                   const marker = isAdd ? '+' : isDel ? '-' : ' '
@@ -346,10 +346,10 @@ export default function CommitsView({
 
                                   return (
                                     <React.Fragment key={li}>
-                                      <div className={`border-r border-slate-200 px-2 py-0.5 text-right select-none ${gutterClass}`}>
+                                      <div className={`border-r border-neutral-200 px-2 py-0.5 text-right select-none ${gutterClass}`}>
                                         {oldNum}
                                       </div>
-                                      <div className={`border-r border-slate-200 px-2 py-0.5 text-right select-none ${gutterClass}`}>
+                                      <div className={`border-r border-neutral-200 px-2 py-0.5 text-right select-none ${gutterClass}`}>
                                         {newNum}
                                       </div>
                                       <div className={`px-1.5 py-0.5 text-center font-bold select-none ${rowClass}`}>
@@ -368,7 +368,7 @@ export default function CommitsView({
                       )
                     })}
                     {dfile.isTruncated && (
-                      <div className="border-t border-slate-200 bg-slate-50 px-4 py-2 font-sans text-xs text-slate-600">
+                      <div className="border-t border-neutral-200 bg-neutral-50 px-4 py-2 font-sans text-xs text-neutral-600">
                         Preview truncated to the first 2,000 changed lines
                         {dfile.totalLines ? ` (out of ${dfile.totalLines.toLocaleString()} total lines)` : ''}.
                       </div>
@@ -388,8 +388,8 @@ export default function CommitsView({
     <div className="mx-auto max-w-5xl pb-8">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-base font-bold text-slate-900">Commit History</h2>
-          <p className="text-xs text-slate-500">
+          <h2 className="text-base font-bold text-neutral-950">Commit History</h2>
+          <p className="text-xs text-neutral-500">
             {commitSearch.trim()
               ? `Showing ${filteredCommits.length} of ${commits.length} commits`
               : `${commits.length} ${commits.length === 1 ? 'commit' : 'commits'} across repository branches`}
@@ -397,7 +397,7 @@ export default function CommitsView({
         </div>
 
         <div className="relative w-full sm:w-72">
-          <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
           <input
             type="text"
             placeholder="Search message, author, or SHA..."
@@ -410,7 +410,7 @@ export default function CommitsView({
               type="button"
               onClick={() => onCommitSearchChange('')}
               aria-label="Clear commit search"
-              className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-800"
             >
               <X size={13} />
             </button>
@@ -420,11 +420,11 @@ export default function CommitsView({
 
       {filteredCommits.length === 0 ? (
         <div className="surface rounded-lg p-10 text-center">
-          <GitCommit size={24} className="mx-auto mb-2 text-slate-400" />
-          <div className="text-sm font-semibold text-slate-800">
+          <GitCommit size={24} className="mx-auto mb-2 text-neutral-400" />
+          <div className="text-sm font-semibold text-neutral-900">
             {commits.length === 0 ? 'No commits yet' : 'No matching commits'}
           </div>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-neutral-500">
             {commits.length === 0
               ? 'Stage and commit files from the Changes tab to create your first commit.'
               : 'Try a different search term or clear the filter.'}
@@ -491,34 +491,34 @@ export default function CommitsView({
                       onOpenCommitDiff(c)
                     }
                   }}
-                  className="surface group flex h-[76px] cursor-pointer items-center justify-between gap-4 rounded-lg px-4 transition-colors hover:border-blue-400 hover:bg-slate-50/70"
+                  className="surface group flex h-[76px] cursor-pointer items-center justify-between gap-4 rounded-lg px-4 transition-colors hover:border-neutral-500 hover:bg-neutral-50"
                 >
                   <div className="flex min-w-0 flex-1 items-center gap-3.5">
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-slate-100 text-xs font-bold text-slate-700">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-neutral-200 bg-neutral-100 text-xs font-bold text-neutral-800">
                       {initials}
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
-                        <h3 className="truncate text-sm font-semibold text-slate-900 group-hover:text-blue-700">
+                        <h3 className="truncate text-sm font-semibold text-neutral-950">
                           {c.message}
                         </h3>
                         {isHeadHere && (
-                          <span className="shrink-0 rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-emerald-700">
+                          <span className="shrink-0 rounded border border-neutral-900 bg-neutral-900 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-white">
                             HEAD
                           </span>
                         )}
                         {branchNamesHere.map((b) => (
                           <span
                             key={b}
-                            className="shrink-0 rounded border border-blue-200 bg-blue-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-blue-700"
+                            className="shrink-0 rounded border border-neutral-300 bg-neutral-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-neutral-900"
                           >
                             {b}
                           </span>
                         ))}
                       </div>
-                      <div className="mt-1 flex items-center gap-2 text-xs text-slate-500">
-                        <span className="font-medium text-slate-700">{c.author || 'Unknown'}</span>
-                        <span className="text-slate-300">|</span>
+                      <div className="mt-1 flex items-center gap-2 text-xs text-neutral-500">
+                        <span className="font-medium text-neutral-700">{c.author || 'Unknown'}</span>
+                        <span className="text-neutral-300">|</span>
                         <span>{formatCommitDate(c.date)}</span>
                       </div>
                     </div>
@@ -531,10 +531,10 @@ export default function CommitsView({
                       onCopyText(c.sha, 'Commit SHA')
                     }}
                     title="Copy commit SHA"
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded border border-slate-200 bg-slate-50 px-2.5 py-1 font-mono text-[11px] font-semibold text-slate-600 hover:border-slate-300 hover:bg-white hover:text-slate-900"
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded border border-neutral-200 bg-neutral-50 px-2.5 py-1 font-mono text-[11px] font-semibold text-neutral-700 hover:border-neutral-400 hover:bg-white hover:text-neutral-950"
                   >
                     <span>{c.short}</span>
-                    <Copy size={11} className="text-slate-400" />
+                    <Copy size={11} className="text-neutral-400" />
                   </button>
                 </div>
               )

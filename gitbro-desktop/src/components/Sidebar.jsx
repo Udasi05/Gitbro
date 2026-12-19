@@ -64,28 +64,28 @@ export default function Sidebar({
   }
 
   return (
-    <aside className="flex w-64 shrink-0 flex-col border-r border-slate-200 bg-slate-50">
+    <aside className="flex w-64 shrink-0 flex-col border-r border-neutral-200 bg-neutral-50">
       {/* Active Repository Summary */}
-      <div className="border-b border-slate-200 bg-white p-4">
-        <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+      <div className="border-b border-neutral-200 bg-white p-4">
+        <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
           <span>Repository</span>
           <span
             className="inline-flex items-center gap-1.5 text-[11px] font-medium normal-case tracking-normal"
             title={connected ? 'Connected to local GitBro service' : 'Disconnected'}
           >
-            <span className={`h-2 w-2 rounded-full ${connected ? 'bg-emerald-600' : 'bg-red-500'}`} />
-            <span className={connected ? 'text-emerald-700' : 'text-red-600'}>
+            <span className={`h-2 w-2 rounded-full ${connected ? 'bg-green-600' : 'bg-red-600'}`} />
+            <span className={connected ? 'text-green-700' : 'text-red-700'}>
               {connected ? 'Connected' : 'Offline'}
             </span>
           </span>
         </div>
 
-        <div className="mt-1.5 truncate text-base font-bold text-slate-900" title={repoName}>
+        <div className="mt-1.5 truncate text-base font-bold text-neutral-950" title={repoName}>
           {repoName || 'Repository'}
         </div>
 
-        <div className="mt-2 inline-flex max-w-full items-center gap-1.5 rounded border border-slate-200 bg-slate-50 px-2 py-1 font-mono text-xs font-medium text-slate-700">
-          <GitBranch size={13} className="shrink-0 text-blue-600" />
+        <div className="mt-2 inline-flex max-w-full items-center gap-1.5 rounded border border-neutral-200 bg-neutral-50 px-2 py-1 font-mono text-xs font-medium text-neutral-800">
+          <GitBranch size={13} className="shrink-0 text-neutral-700" />
           <span className="truncate">{head || 'Detached HEAD'}</span>
         </div>
 
@@ -103,10 +103,10 @@ export default function Sidebar({
       <div className="flex-1 overflow-y-auto p-3">
         <div className="mb-2 flex items-center justify-between px-1">
           <div className="flex items-center gap-1.5">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
               Branches
             </span>
-            <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
+            <span className="rounded bg-neutral-200 px-1.5 py-0.5 text-[10px] font-semibold text-neutral-700">
               {branchNames.length}
             </span>
           </div>
@@ -118,15 +118,15 @@ export default function Sidebar({
               setShowNewBranch((prev) => !prev)
               setBranchError('')
             }}
-            className="rounded p-1 text-slate-500 hover:bg-slate-200 hover:text-slate-900"
+            className="rounded p-1 text-neutral-600 hover:bg-neutral-200 hover:text-neutral-950"
           >
             <Plus size={14} />
           </button>
         </div>
 
         {showNewBranch && (
-          <div className="mb-3 rounded-md border border-slate-200 bg-white p-2.5">
-            <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+          <div className="mb-3 rounded-md border border-neutral-200 bg-white p-2.5">
+            <label className="mb-1 block text-[11px] font-semibold text-neutral-700">
               New branch name
             </label>
             <input
@@ -148,7 +148,7 @@ export default function Sidebar({
               className="input-field py-1 font-mono text-xs"
             />
             {branchError && (
-              <p className="mt-1 text-[11px] font-medium text-red-600">{branchError}</p>
+              <p className="mt-1 text-[11px] font-medium text-red-700">{branchError}</p>
             )}
             <div className="mt-2 flex justify-end gap-1.5">
               <button
@@ -182,16 +182,16 @@ export default function Sidebar({
                 onClick={() => onSwitchBranch(branch)}
                 className={`flex w-full items-center justify-between gap-2 rounded-md border px-2.5 py-1.5 text-left text-xs font-medium transition-colors ${
                   isHead
-                    ? 'border-blue-200 bg-blue-50 text-blue-700 font-semibold'
-                    : 'border-transparent text-slate-700 hover:bg-slate-200/70 hover:text-slate-900'
+                    ? 'border-neutral-900 bg-neutral-900 font-semibold text-white'
+                    : 'border-transparent text-neutral-700 hover:bg-neutral-200/70 hover:text-neutral-950'
                 }`}
               >
                 <span className="flex min-w-0 items-center gap-2">
-                  <GitBranch size={13} className={isHead ? 'shrink-0 text-blue-600' : 'shrink-0 text-slate-400'} />
+                  <GitBranch size={13} className={isHead ? 'shrink-0 text-neutral-300' : 'shrink-0 text-neutral-400'} />
                   <span className="truncate font-mono">{branch}</span>
                 </span>
                 {isHead && (
-                  <span className="shrink-0 rounded bg-blue-100 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700">
+                  <span className="shrink-0 rounded bg-neutral-800 px-1.5 py-0.5 text-[10px] font-semibold text-neutral-200">
                     Current
                   </span>
                 )}
@@ -199,14 +199,14 @@ export default function Sidebar({
             )
           })}
           {branchNames.length === 0 && (
-            <div className="px-2 py-3 text-xs text-slate-500">No branches found.</div>
+            <div className="px-2 py-3 text-xs text-neutral-500">No branches found.</div>
           )}
         </div>
       </div>
 
       {/* Sync & Merge Controls */}
-      <div className="border-t border-slate-200 bg-white p-3.5 space-y-3">
-        <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+      <div className="space-y-3 border-t border-neutral-200 bg-white p-3.5">
+        <div className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
           Sync & Merge
         </div>
 
@@ -232,8 +232,8 @@ export default function Sidebar({
         </div>
 
         <div className="space-y-1.5">
-          <label htmlFor="merge-branch-select" className="block text-[11px] font-medium text-slate-600">
-            Merge into <span className="font-mono font-semibold text-slate-800">{head || 'HEAD'}</span>
+          <label htmlFor="merge-branch-select" className="block text-[11px] font-medium text-neutral-600">
+            Merge into <span className="font-mono font-semibold text-neutral-900">{head || 'HEAD'}</span>
           </label>
           <div className="flex gap-1.5">
             <select
@@ -241,7 +241,7 @@ export default function Sidebar({
               value={selectedMergeBranch}
               disabled={isRemoteBusy || !connected || otherBranches.length === 0}
               onChange={(e) => setSelectedMergeBranch(e.target.value)}
-              className="input-field min-w-0 flex-1 py-1.5 text-xs font-mono disabled:bg-slate-100 disabled:text-slate-400"
+              className="input-field min-w-0 flex-1 py-1.5 font-mono text-xs disabled:bg-neutral-100 disabled:text-neutral-400"
             >
               <option value="">
                 {otherBranches.length === 0 ? 'No other branches' : 'Select branch...'}

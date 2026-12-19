@@ -76,16 +76,16 @@ export default function HelpView({ onCopyText }) {
 
   return (
     <div className="mx-auto max-w-5xl pb-8">
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200 pb-4">
         <div>
-          <h2 className="text-base font-bold text-slate-900">CLI Command Reference</h2>
-          <p className="mt-0.5 text-xs text-slate-500">
+          <h2 className="text-base font-bold text-neutral-950">CLI Command Reference</h2>
+          <p className="mt-0.5 text-xs text-neutral-500">
             Quick reference for GitBro command-line workflows.
           </p>
         </div>
 
         <div className="relative w-full sm:w-72">
-          <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
           <input
             type="text"
             placeholder="Filter commands..."
@@ -98,7 +98,7 @@ export default function HelpView({ onCopyText }) {
               type="button"
               onClick={() => setQuery('')}
               aria-label="Clear command filter"
-              className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-800"
             >
               <X size={13} />
             </button>
@@ -107,14 +107,14 @@ export default function HelpView({ onCopyText }) {
       </div>
 
       {filteredSections.length === 0 ? (
-        <div className="surface rounded-lg p-10 text-center text-sm text-slate-500">
+        <div className="surface rounded-lg p-10 text-center text-sm text-neutral-500">
           No commands match &ldquo;{query}&rdquo;.
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {filteredSections.map((section) => (
             <section key={section.title} className="surface rounded-lg p-4">
-              <h3 className="mb-3 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              <h3 className="mb-3 text-[11px] font-bold uppercase tracking-wider text-neutral-500">
                 {section.title}
               </h3>
               <div className="space-y-3">
@@ -123,10 +123,10 @@ export default function HelpView({ onCopyText }) {
                   return (
                     <div
                       key={cmd.c}
-                      className="rounded-md border border-slate-200 bg-slate-50 p-3"
+                      className="rounded-md border border-neutral-200 bg-neutral-50 p-3"
                     >
                       <div className="flex items-start justify-between gap-2">
-                        <code className="break-all font-mono text-xs font-semibold text-blue-700 select-text">
+                        <code className="break-all font-mono text-xs font-semibold text-neutral-950 select-text">
                           {cmd.c}
                         </code>
                         <button
@@ -134,12 +134,12 @@ export default function HelpView({ onCopyText }) {
                           onClick={() => handleCopyCommand(cmd.c)}
                           title="Copy command"
                           aria-label={`Copy ${cmd.c}`}
-                          className="shrink-0 rounded border border-slate-200 bg-white p-1 text-slate-500 hover:border-slate-300 hover:text-slate-900"
+                          className="shrink-0 rounded border border-neutral-200 bg-white p-1 text-neutral-500 hover:border-neutral-300 hover:text-neutral-950"
                         >
-                          {isCopied ? <Check size={12} className="text-emerald-600" /> : <Copy size={12} />}
+                          {isCopied ? <Check size={12} className="text-green-700" /> : <Copy size={12} />}
                         </button>
                       </div>
-                      <p className="mt-1.5 text-xs leading-relaxed text-slate-600">{cmd.d}</p>
+                      <p className="mt-1.5 text-xs leading-relaxed text-neutral-600">{cmd.d}</p>
                     </div>
                   )
                 })}

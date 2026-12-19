@@ -8,7 +8,7 @@
   }
 
   body {
-    @apply bg-[#f4f6f8] text-slate-900 antialiased overflow-hidden select-none;
+    @apply bg-[#f5f5f5] text-neutral-900 antialiased overflow-hidden select-none;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 
@@ -17,21 +17,21 @@
   }
 
   button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
-    @apply ring-2 ring-blue-600 ring-offset-1;
+    @apply ring-2 ring-neutral-900 ring-offset-1;
   }
 }
 
 @layer components {
   .app-shell {
-    background-color: #f4f6f8;
+    background-color: #f5f5f5;
   }
 
   .surface {
-    @apply bg-white border border-slate-200;
+    @apply bg-white border border-neutral-200;
   }
 
   .input-field {
-    @apply w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-100;
+    @apply w-full rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-900 focus:ring-2 focus:ring-neutral-200;
   }
 
   .btn {
@@ -39,31 +39,31 @@
   }
 
   .btn-primary {
-    @apply btn bg-blue-600 text-white border border-blue-600 hover:bg-blue-700;
+    @apply btn bg-neutral-900 text-white border border-neutral-900 hover:bg-neutral-800;
   }
 
   .btn-secondary {
-    @apply btn bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 hover:text-slate-900;
+    @apply btn bg-white text-neutral-800 border border-neutral-300 hover:bg-neutral-100 hover:text-neutral-950;
   }
 
   .btn-subtle {
-    @apply btn bg-transparent text-slate-600 border border-transparent hover:bg-slate-100 hover:text-slate-900;
+    @apply btn bg-transparent text-neutral-600 border border-transparent hover:bg-neutral-100 hover:text-neutral-950;
   }
 
   .btn-success {
-    @apply btn bg-emerald-600 text-white border border-emerald-600 hover:bg-emerald-700;
+    @apply btn bg-green-700 text-white border border-green-700 hover:bg-green-800;
   }
 
   .btn-danger {
-    @apply btn bg-red-600 text-white border border-red-600 hover:bg-red-700;
+    @apply btn bg-red-700 text-white border border-red-700 hover:bg-red-800;
   }
 
   .btn-danger-outline {
-    @apply btn bg-red-50 text-red-700 border border-red-200 hover:bg-red-100;
+    @apply btn bg-red-50 text-red-800 border border-red-200 hover:bg-red-100;
   }
 }
 
-/* Custom Webkit scrollbar for solid light theme */
+/* Custom Webkit scrollbar for monochrome light theme */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -72,14 +72,14 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: #d4d4d4;
   border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: #a3a3a3;
 }
 
 ::selection {
-  background: #dbeafe;
-  color: #1e3a8a;
+  background: #171717;
+  color: #ffffff;
 }
